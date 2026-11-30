@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.LayoutInflater
@@ -12,23 +13,53 @@ import android.widget.ArrayAdapter
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
+import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceDataStore
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
+import com.apstudio.sentieri.db.PoiDB
+import com.apstudio.sentieri.db.Sentieri
 import com.apstudio.sentieri.db.SentieriDB
 import com.apstudio.sentieri.db.SentieriRepo
+import com.apstudio.sentieri.db.Track
 import com.apstudio.sentieri.sync.SecureTokenManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import net.federicomatera.agpxp.GpxParser
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 
 class Preferenze : PreferenceFragmentCompat() {
     private lateinit var preferenze: SharedPreferences
     private lateinit var sensorManager: SensorManager
+
+    private val gpxFilesImportLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri>? ->
+        if (!uris.isNullOrEmpty()) {
+            importaUrisGpxNelDb(uris)
+        }
+    }
+
+    private val gpxFolderImportLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri: Uri? ->
+        if (treeUri != null) {
+            importaCartellaGpxNelDb(treeUri)
+        }
+    }
 
     private val viewModel: SentieriViewModel by activityViewModels {
         val application = requireActivity().application
@@ -65,6 +96,12 @@ class Preferenze : PreferenceFragmentCompat() {
         val ftpButton: Preference? = findPreference("download_ftp_button")
         ftpButton?.setOnPreferenceClickListener {
             avviaDownloadMappeConControlloRete()
+            true
+        }
+
+        val importGpxButton: Preference? = findPreference("importa_gpx_button")
+        importGpxButton?.setOnPreferenceClickListener {
+            mostraDialogoSceltaImportGpx()
             true
         }
 
@@ -390,6 +427,180 @@ class Preferenze : PreferenceFragmentCompat() {
             val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
             if (prefs.getBoolean("abilita_fascia_cardio", false)) {
                 Toast.makeText(requireContext(), status, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun mostraDialogoSceltaImportGpx() {
+        val opzioni = arrayOf("Seleziona uno o più file GPX", "Seleziona una cartella di file GPX")
+        AlertDialog.Builder(requireContext())
+            .setTitle("Importa Tracce GPX nel Database")
+            .setItems(opzioni) { _, quale ->
+                when (quale) {
+                    0 -> gpxFilesImportLauncher.launch(arrayOf("application/gpx+xml", "text/xml", "*/*"))
+                    1 -> gpxFolderImportLauncher.launch(null)
+                }
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
+    }
+
+    private fun importaCartellaGpxNelDb(treeUri: Uri) {
+        val dir = DocumentFile.fromTreeUri(requireContext(), treeUri) ?: return
+        val gpxFiles = mutableListOf<Uri>()
+
+        fun scansioneRicorsiva(document: DocumentFile) {
+            if (document.isDirectory) {
+                document.listFiles().forEach { child -> scansioneRicorsiva(child) }
+            } else if (document.isFile && (document.name?.endsWith(".gpx", ignoreCase = true) == true || document.type == "application/gpx+xml")) {
+                gpxFiles.add(document.uri)
+            }
+        }
+
+        scansioneRicorsiva(dir)
+
+        if (gpxFiles.isEmpty()) {
+            Toast.makeText(requireContext(), "Nessun file .gpx trovato nella cartella selezionata.", Toast.LENGTH_LONG).show()
+        } else {
+            importaUrisGpxNelDb(gpxFiles)
+        }
+    }
+
+    private fun importaUrisGpxNelDb(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+
+        val dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_download_progress, null)
+        val progressBar = dialogView.findViewById<ProgressBar>(R.id.download_progress_bar)
+        val progressText = dialogView.findViewById<TextView>(R.id.download_progress_text)
+        val progressMessage = dialogView.findViewById<TextView>(R.id.download_message)
+
+        progressMessage.text = "Importazione tracce GPX nel database..."
+        progressBar.isIndeterminate = false
+        progressBar.max = uris.size
+        progressBar.progress = 0
+
+        val importDialog = AlertDialog.Builder(requireContext())
+            .setTitle("Importazione GPX nel Database")
+            .setView(dialogView)
+            .setCancelable(false)
+            .create()
+
+        importDialog.show()
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            var importatiCount = 0
+            var erroreCount = 0
+
+            val database = SentieriDB.getInstance(requireContext().applicationContext)
+            val parser = GpxParser()
+
+            uris.forEachIndexed { index, uri ->
+                try {
+                    val fileName = MapUtils.getFileNameFromUri(requireContext(), uri)
+                    withContext(Dispatchers.Main) {
+                        progressMessage.text = "Lettura e verifica ($fileName): ${index + 1}/${uris.size}"
+                        progressText.text = "${((index + 1) * 100) / uris.size}%"
+                        progressBar.progress = index + 1
+                    }
+
+                    val inputStream = requireContext().contentResolver.openInputStream(uri)
+                    if (inputStream != null) {
+                        val gpx = inputStream.use { parser.parse(it) }
+
+                        val trackPointsList = mutableListOf<org.osmdroid.util.GeoPoint>()
+                        gpx?.tracks?.firstOrNull()?.trackPoints?.forEach { tp ->
+                            trackPointsList.add(org.osmdroid.util.GeoPoint(tp.latitude, tp.longitude, tp.elevation ?: 0.0))
+                        }
+
+                        val waypoints = gpx?.wayPoints ?: emptyList()
+
+                        if (trackPointsList.size >= 2 || waypoints.isNotEmpty()) {
+                            val cacheStats = MapUtils.generaCacheStatistiche(trackPointsList)
+                            val dist = cacheStats.first.lastOrNull()?.toFloat() ?: 0f
+                            val asc = cacheStats.second.lastOrNull()?.toInt() ?: 0
+                            val disc = -(cacheStats.third.lastOrNull()?.toInt() ?: 0)
+
+                            val trackName = fileName.removeSuffix(".gpx").removeSuffix(".GPX").ifBlank { "Traccia GPX" }
+                            val trackUuid = UUID.randomUUID().toString()
+                            val sdfUtc = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                                timeZone = java.util.TimeZone.getTimeZone("UTC")
+                            }
+                            val dataOraStr = sdfUtc.format(Date())
+
+                            val sentieroEntity = Sentieri(
+                                nome = trackName,
+                                descrizione = "Importato da GPX ($fileName)",
+                                lunghezza = dist.toDouble(),
+                                dislivello = asc,
+                                discesa = disc,
+                                HrMed = 0,
+                                HrMax = 0,
+                                DataOra = dataOraStr,
+                                TempMedia = 0.0,
+                                TempMax = 0.0,
+                                TempMin = 0.0,
+                                DataFine = dataOraStr,
+                                TempoTot = 0.0,
+                                TempoInMov = 0.0,
+                                MediaVel = 0.0,
+                                uuid = trackUuid,
+                                lastUpdate = System.currentTimeMillis()
+                            )
+
+                            val newIdLong = database.sentieriDao().insertDB(sentieroEntity)
+                            val newId = newIdLong.toInt()
+
+                            val trackEntities = trackPointsList.map { pt ->
+                                Track(
+                                    Trackid = newId,
+                                    Latit = pt.latitude.toFloat(),
+                                    Longit = pt.longitude.toFloat(),
+                                    Ele = pt.altitude.toFloat(),
+                                    Ora = dataOraStr,
+                                    trackUuid = trackUuid
+                                )
+                            }
+                            if (trackEntities.isNotEmpty()) {
+                                database.trackDao().insertAll(trackEntities)
+                            }
+
+                            val poiEntities = waypoints.map { wp ->
+                                PoiDB(
+                                    Trackid = newId,
+                                    Latit = wp.latitude,
+                                    Longit = wp.longitude,
+                                    Ele = wp.elevation ?: 0.0,
+                                    NomePOI = wp.name ?: "Waypoint",
+                                    DescrPOI = wp.name ?: "Waypoint",
+                                    UriPath = "",
+                                    Time = dataOraStr,
+                                    uuid = UUID.randomUUID().toString(),
+                                    trackUuid = trackUuid,
+                                    lastUpdate = System.currentTimeMillis()
+                                )
+                            }
+                            if (poiEntities.isNotEmpty()) {
+                                poiEntities.forEach { database.poiDao().insertDB(it) }
+                            }
+
+                            importatiCount++
+                        } else {
+                            erroreCount++
+                        }
+                    } else {
+                        erroreCount++
+                    }
+                } catch (e: Exception) {
+                    Log.e("Preferenze", "Errore importazione GPX uri=$uri", e)
+                    erroreCount++
+                }
+            }
+
+            withContext(Dispatchers.Main) {
+                importDialog.dismiss()
+                val msg = "Importazione completata: $importatiCount tracce salvate nel database ROOM" +
+                        if (erroreCount > 0) " ($erroreCount file ignorati o non validi)." else "."
+                Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
             }
         }
     }

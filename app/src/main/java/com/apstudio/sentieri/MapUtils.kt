@@ -624,10 +624,22 @@ object MapUtils {
     fun formatElapsedTime(elapsedTime: Long): String = formatSeconds(elapsedTime / 1000)
 
     fun prnDataFromUtc(dataOra: String): String {
-        return if (dataOra == "") "" else {
-            val odt = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC)
-            val dateTime = LocalDateTime.parse(dataOra, odt)
-            DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm").format(dateTime)
+        if (dataOra.isBlank()) return ""
+        return try {
+            val clean = dataOra.trim().replace(" ", "T")
+            val isoClean = if (clean.endsWith("Z") || clean.contains("+") || (clean.indexOf("-") > 8)) clean else "${clean}Z"
+            val instant = java.time.Instant.parse(isoClean)
+            val zdt = instant.atZone(java.time.ZoneId.systemDefault())
+            DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm").format(zdt)
+        } catch (_: Exception) {
+            try {
+                val cleanData = dataOra.trim()
+                val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+                val dt = LocalDateTime.parse(cleanData, formatter)
+                DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm").format(dt)
+            } catch (_: Exception) {
+                dataOra
+            }
         }
     }
 

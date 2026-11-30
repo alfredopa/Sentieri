@@ -33,6 +33,10 @@
             app:key="download_ftp_button"
             app:title="Scarica mappe dal server"
             app:summary="Scarica o aggiorna il file mappa dal server" />
+        <Preference
+            app:key="importa_gpx_button"
+            app:title="Importa tracce GPX nel Database"
+            app:summary="Seleziona file o cartelle GPX da memorizzare nel database" />
         <ListPreference
             app:key="seleziona_tema_mapsforge"
             app:title="Seleziona Tema Mappa Offline"
