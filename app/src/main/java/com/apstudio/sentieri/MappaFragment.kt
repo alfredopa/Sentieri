@@ -58,6 +58,7 @@ import androidx.appcompat.widget.TooltipCompat
 import androidx.cardview.widget.CardView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.app.ActivityCompat
+import androidx.core.content.edit
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.DrawableCompat
@@ -1324,12 +1325,67 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
         mapView.invalidate()
     }
 
+    private fun salvaLayerAttiviInPrefs() {
+        if (!isAdded) return
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(requireContext())
+        val activeNames = viewModel.layerItems.map { it.nome }.toSet()
+        prefs.edit { putStringSet("saved_active_layer_names", activeNames) }
+    }
+
+    private fun ripristinaLayerAttiviDaPrefs() {
+        if (viewModel.layerItems.isNotEmpty() || !isAdded) return
+
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(requireContext())
+        val savedNames = prefs.getStringSet("saved_active_layer_names", null)
+        if (!savedNames.isNullOrEmpty()) {
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    val db = SentieriDB.getInstance(requireContext())
+                    val tuttiSentieri = db.sentieriDao().getTuttiSentieriList()
+                    val sentieriDaRipristinare = tuttiSentieri.filter { savedNames.contains(it.nome) }
+
+                    if (sentieriDaRipristinare.isNotEmpty()) {
+                        val newItems = mutableListOf<LayerItem>()
+                        sentieriDaRipristinare.forEach { sentiero ->
+                            val punti = viewModel.getPointsForSentiero(sentiero.id)
+                            val cache = MapUtils.generaCacheStatistiche(punti)
+                            val item = LayerItem(
+                                nome = sentiero.nome,
+                                abilitato = true,
+                                direzione = false,
+                                segui = false,
+                                distanza = sentiero.lunghezza.toFloat(),
+                                ascesa = sentiero.dislivello,
+                                discesa = sentiero.discesa,
+                                punti = punti,
+                                distanzeCumulative = cache.first,
+                                asceseCumulative = cache.second,
+                                disceseCumulative = cache.third
+                            )
+                            newItems.add(item)
+                        }
+
+                        withContext(Dispatchers.Main) {
+                            if (isAdded && _binding != null) {
+                                viewModel.layerItems.addAll(newItems)
+                                syncLayerVisuals()
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Errore ripristino layer attivi da prefs", e)
+                }
+            }
+        }
+    }
+
     /**
      * Sincronizza lo stato visivo delle polilinea in listaTracce con i dati in layerItems.
      * Necessario quando si torna da LayerDialog o dopo la ricreazione del Fragment.
      */
     private fun syncLayerVisuals() {
         val mBinding = _binding ?: return
+        salvaLayerAttiviInPrefs()
         val mv = mBinding.Mapview
         val layers = viewModel.layerItems.toList() // Copia istantanea dei dati
         
@@ -1745,11 +1801,28 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                         withContext(Dispatchers.Main) {
                             viewModel.poiDBList.clear()
                             viewModel.poiDBList.addAll(tempPois)
-                            syncLayerVisuals()
                         }
                     }
+                    val tempFotos = db.fotoPoiDao().getFotoPoibyID(-100)
+                    if (tempFotos.isNotEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            tempFotos.forEach { f ->
+                                val uri = f.uriPath.toUri()
+                                if (!viewModel.fotoList.contains(uri)) {
+                                    viewModel.fotoList.add(uri)
+                                }
+                                if (!viewModel.fotoInPoiDB.contains(uri)) {
+                                    viewModel.fotoInPoiDB.add(uri)
+                                }
+                            }
+                        }
+                    }
+                    withContext(Dispatchers.Main) {
+                        ripristinaLayerAttiviDaPrefs()
+                        syncLayerVisuals()
+                    }
                 } catch (e: Exception) {
-                    Log.e(TAG, "Errore recupero POI temporanei da DB", e)
+                    Log.e(TAG, "Errore recupero POI e Foto temporanei da DB", e)
                 }
             }
         }
@@ -2706,15 +2779,18 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
 
                 // Salva le foto
                 val fotoDao = db.fotoPoiDao()
-                fotoInPoiDBSnapshot.forEach { uri ->
-                    val foto = FotoPoi(
-                        id = 0,
-                        trackid = ultimoID.toInt(),
-                        uriPath = uri.toString(),
-                        nomeFoto = getFileNameFromUri(requireContext(), uri),
-                        trackUuid = sentiero.uuid
-                    )
-                    fotoDao.insertDB(foto)
+                val updatedFotoCount = fotoDao.updateFotoSession(-100, ultimoID.toInt(), sentiero.uuid)
+                if (updatedFotoCount < fotoInPoiDBSnapshot.size) {
+                    fotoInPoiDBSnapshot.forEach { uri ->
+                        val foto = FotoPoi(
+                            id = 0,
+                            trackid = ultimoID.toInt(),
+                            uriPath = uri.toString(),
+                            nomeFoto = getFileNameFromUri(requireContext(), uri),
+                            trackUuid = sentiero.uuid
+                        )
+                        fotoDao.insertDB(foto)
+                    }
                 }
 
                 // Converti i Waypoint creati durante QUESTA sessione di registrazione per l'esportazione GPX

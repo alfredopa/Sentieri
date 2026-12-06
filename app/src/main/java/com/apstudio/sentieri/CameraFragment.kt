@@ -19,8 +19,10 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import android.util.Log
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
@@ -28,7 +30,10 @@ import com.apstudio.sentieri.db.SentieriDB
 import com.apstudio.sentieri.db.SentieriRepo
 import com.bumptech.glide.Glide
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.io.File
+import java.util.UUID
 
 class CameraFragment : Fragment() {
     private val args: CameraFragmentArgs by navArgs()
@@ -109,6 +114,28 @@ class CameraFragment : Fragment() {
                     currentImageUri?.let { uri ->
                         viewModel.fotoInPoiDB.add(uri)
                         viewModel.fotoList.add(uri)
+
+                        // Persisti immediatamente la foto nel DB Room (Trackid = -100) per la sessione in corso
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            try {
+                                val db = SentieriDB.getInstance(requireContext())
+                                val photoName = MapUtils.getFileNameFromUri(requireContext(), uri)
+                                val fotoEntity = com.apstudio.sentieri.db.FotoPoi(
+                                    id = 0,
+                                    trackid = -100,
+                                    uriPath = uri.toString(),
+                                    nomeFoto = photoName,
+                                    uuid = UUID.randomUUID().toString(),
+                                    trackUuid = "",
+                                    lastUpdate = System.currentTimeMillis()
+                                )
+                                db.fotoPoiDao().insertDB(fotoEntity)
+                                Log.d("CameraFragment", "Foto salvata immediatamente nel DB Room (Trackid = -100): $photoName")
+                            } catch (e: Exception) {
+                                Log.e("CameraFragment", "Errore salvataggio immediato FotoPoi nel DB", e)
+                            }
+                        }
+
                         viewPagerPhotos.adapter = FullscreenImageAdapter(listOf(uri))
                     }
                 }
