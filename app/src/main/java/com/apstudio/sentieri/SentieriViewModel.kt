@@ -80,7 +80,15 @@ class SentieriViewModel(private val repository: SentieriRepo, application: Appli
     val tracciaDaSeguireLiveData: LiveData<String> = _tracciaDaSeguire.map { it ?: "" }
     var poi: GeoPoint = GeoPoint(0.0, 0.0, 0.0)
     var mapRotation: Float = 0f
-    var bloccaMappa = false
+    var bloccaMappa: Boolean
+        get() {
+            val prefs = PreferenceManager.getDefaultSharedPreferences(getApplication())
+            return prefs.getBoolean("map_locked_state", false)
+        }
+        set(value) {
+            val prefs = PreferenceManager.getDefaultSharedPreferences(getApplication())
+            prefs.edit { putBoolean("map_locked_state", value) }
+        }
     var connessione = false
     var menuMap = 0
     var uriMappa: Uri = Uri.EMPTY
