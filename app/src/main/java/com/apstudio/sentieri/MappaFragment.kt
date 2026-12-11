@@ -3487,6 +3487,18 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
             featureTiles.isFillPolygon = true
             featureTiles.setStylePaintCacheSize(1)
 
+            val indexManager = FeatureIndexManager(requireContext(), geoPackage, featureDao)
+            if (!indexManager.isIndexed) {
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    try {
+                        indexManager.index()
+                        Log.d(TAG, "Indicizzazione RTree completata per $tableName")
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Errore durante l'indicizzazione di $tableName", e)
+                    }
+                }
+            }
+
             val tileProvider = object : MapTileProviderArray(TileSourceFactory.DEFAULT_TILE_SOURCE, null) {
                 init {
                     // Svuota i moduli di default per evitare di scaricare mattonelle online duplicando la mappa

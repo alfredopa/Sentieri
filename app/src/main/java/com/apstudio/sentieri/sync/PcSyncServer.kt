@@ -12,9 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStreamReader
 import java.io.OutputStream
 import java.net.ServerSocket
 import java.net.Socket
@@ -128,6 +126,94 @@ class PcSyncServer(
         return null
     }
 
+    private data class HttpRequest(
+        val method: String,
+        val uri: String,
+        val headers: Map<String, String>,
+        val body: String
+    )
+
+    private fun parseHttpRequest(inputStream: java.io.InputStream): HttpRequest? {
+        val headerBuffer = java.io.ByteArrayOutputStream()
+        var headerEndIndex = -1
+        var headerDelimiterLen = 4
+
+        val tempBuf = ByteArray(1024)
+        while (true) {
+            val r = inputStream.read(tempBuf)
+            if (r <= 0) break
+            headerBuffer.write(tempBuf, 0, r)
+            val bytes = headerBuffer.toByteArray()
+
+            for (i in 0 until bytes.size - 3) {
+                if (bytes[i] == 13.toByte() && bytes[i + 1] == 10.toByte() &&
+                    bytes[i + 2] == 13.toByte() && bytes[i + 3] == 10.toByte()) {
+                    headerEndIndex = i
+                    headerDelimiterLen = 4
+                    break
+                }
+            }
+            if (headerEndIndex != -1) break
+
+            for (i in 0 until bytes.size - 1) {
+                if (bytes[i] == 10.toByte() && bytes[i + 1] == 10.toByte()) {
+                    headerEndIndex = i
+                    headerDelimiterLen = 2
+                    break
+                }
+            }
+            if (headerEndIndex != -1) break
+            if (bytes.size > 65536) break
+        }
+
+        val allBytesSoFar = headerBuffer.toByteArray()
+        if (headerEndIndex == -1) return null
+
+        val headerString = String(allBytesSoFar, 0, headerEndIndex, Charsets.UTF_8)
+        val lines = headerString.split("\r\n", "\n")
+        if (lines.isEmpty()) return null
+
+        val firstLineParts = lines[0].split(" ")
+        if (firstLineParts.size < 2) return null
+
+        val method = firstLineParts[0].uppercase()
+        val uri = firstLineParts[1]
+
+        val headers = mutableMapOf<String, String>()
+        for (i in 1 until lines.size) {
+            val line = lines[i]
+            val colon = line.indexOf(":")
+            if (colon > 0) {
+                val key = line.substring(0, colon).trim().lowercase()
+                val value = line.substring(colon + 1).trim()
+                headers[key] = value
+            }
+        }
+
+        val contentLength = headers["content-length"]?.toIntOrNull() ?: 0
+
+        val bodyStart = headerEndIndex + headerDelimiterLen
+        val initialBodyLen = allBytesSoFar.size - bodyStart
+
+        val bodyOutputStream = java.io.ByteArrayOutputStream(contentLength)
+        if (initialBodyLen > 0) {
+            val availableBodyInHeader = Math.min(initialBodyLen, contentLength)
+            bodyOutputStream.write(allBytesSoFar, bodyStart, availableBodyInHeader)
+        }
+
+        val buffer = ByteArray(8192)
+        while (bodyOutputStream.size() < contentLength) {
+            val needed = contentLength - bodyOutputStream.size()
+            val toRead = Math.min(buffer.size, needed)
+            val read = inputStream.read(buffer, 0, toRead)
+            if (read <= 0) break
+            bodyOutputStream.write(buffer, 0, read)
+        }
+
+        val bodyString = bodyOutputStream.toString("UTF-8")
+        return HttpRequest(method, uri, headers, bodyString)
+    }
+
     private fun handleClientSocket(socket: Socket) {
         val startTime = System.currentTimeMillis()
         val clientIp = socket.inetAddress?.hostAddress ?: "Sconosciuto"
@@ -135,26 +221,14 @@ class PcSyncServer(
         onClientConnected("Connesso con PC: $clientIp")
 
         try {
-            socket.soTimeout = 15000
-            val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+            socket.soTimeout = 30000
+            val input = socket.getInputStream()
             val output = socket.getOutputStream()
 
-            val requestLine = reader.readLine() ?: return
-            val parts = requestLine.split(" ")
-            if (parts.size < 2) return
-
-            val method = parts[0].uppercase()
-            val uri = parts[1]
+            val request = parseHttpRequest(input) ?: return
+            val method = request.method
+            val uri = request.uri
             Log.d(TAG, "Richiesta HTTP: $method $uri da $clientIp")
-
-            var contentLength = 0
-            var line: String?
-            while (reader.readLine().also { line = it } != null) {
-                if (line.isNullOrBlank()) break
-                if (line.lowercase().startsWith("content-length:")) {
-                    contentLength = line.substringAfter(":").trim().toIntOrNull() ?: 0
-                }
-            }
 
             if (method == "OPTIONS") {
                 sendResponse(output, 204, "No Content", "")
@@ -286,14 +360,7 @@ class PcSyncServer(
                     // 9. POST /api/v1/sync (Riceve e salva dati inviati dal PC)
                     (uri.startsWith("/api/v1/sync") || uri == "/sync") && method == "POST" -> {
                         onLogActivity("Ricevuto payload SYNC POST dal PC")
-                        val charBuffer = CharArray(contentLength)
-                        var read = 0
-                        while (read < contentLength) {
-                            val r = reader.read(charBuffer, read, contentLength - read)
-                            if (r <= 0) break
-                            read += r
-                        }
-                        val body = String(charBuffer, 0, read)
+                        val body = request.body
                         val jsonRoot = JSONObject(body)
 
                         var sentieriImportati = 0
@@ -305,9 +372,12 @@ class PcSyncServer(
                                 val sObj = sentieriArray.getJSONObject(i)
                                 val dto = SentieroDto.fromJson(sObj)
 
-                                val idLoc = sObj.optInt("id", 0)
+                                val targetUuid = if (dto.uuid.isNotBlank()) dto.uuid else UUID.randomUUID().toString()
+                                val existingByUuid = repository.sentieriDao.getByUuid(targetUuid)
+                                val targetId = existingByUuid?.id ?: 0
+
                                 val entity = Sentieri(
-                                    id = idLoc,
+                                    id = targetId,
                                     nome = dto.nome,
                                     descrizione = dto.descrizione,
                                     lunghezza = dto.lunghezza,
@@ -323,10 +393,11 @@ class PcSyncServer(
                                     TempoTot = dto.tempoTot,
                                     TempoInMov = dto.tempoInMov,
                                     MediaVel = dto.mediaVel,
-                                    uuid = if (dto.uuid.isNotBlank()) dto.uuid else UUID.randomUUID().toString(),
+                                    uuid = targetUuid,
                                     lastUpdate = if (dto.lastUpdate > 0) dto.lastUpdate else System.currentTimeMillis()
                                 )
-                                repository.sentieriDao.upsert(entity)
+                                val savedIdLong = repository.sentieriDao.upsert(entity)
+                                val actualId = if (targetId != 0) targetId else savedIdLong.toInt()
                                 sentieriImportati++
 
                                 if (sObj.has("punti")) {
@@ -336,12 +407,12 @@ class PcSyncServer(
                                         val pObj = puntiArray.getJSONObject(j)
                                         val pDto = PuntoDto.fromJson(pObj)
                                         val t = Track(
-                                            Trackid = idLoc,
+                                            Trackid = actualId,
                                             Latit = pDto.lat.toFloat(),
                                             Longit = pDto.lon.toFloat(),
                                             Ele = pDto.ele.toFloat(),
                                             Ora = pDto.time,
-                                            trackUuid = dto.uuid,
+                                            trackUuid = targetUuid,
                                             batteryPercent = pDto.batteryPercent,
                                             cadence = pDto.cadence,
                                             assistLevel = pDto.assistLevel,
@@ -362,8 +433,8 @@ class PcSyncServer(
                                         val pObj = poisArray.getJSONObject(j)
                                         val pDto = PoiDto.fromJson(pObj)
                                         val poiEntity = com.apstudio.sentieri.db.PoiDB(
-                                            Trackid = idLoc,
-                                            trackUuid = dto.uuid,
+                                            Trackid = actualId,
+                                            trackUuid = targetUuid,
                                             Latit = pDto.lat,
                                             Longit = pDto.lon,
                                             Ele = pDto.ele,
