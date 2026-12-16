@@ -85,8 +85,18 @@ object LocationRepository {
     private const val SLOPE_WINDOW_SIZE = 5 // Numero di campioni per la media della pendenza
     private val slopeHistory = ArrayDeque<Int>(SLOPE_WINDOW_SIZE)
 
+    private val _velocitaKmhFloat = MutableLiveData(0.0f)
+    val velocitaKmhFloat: LiveData<Float> = _velocitaKmhFloat
+
     private val _velocitaKmh = MutableLiveData(0)
     val velocitaKmh: LiveData<Int> = _velocitaKmh
+
+    @Volatile
+    private var currentActivityType: String = "mtb"
+
+    fun setActivityType(type: String) {
+        currentActivityType = type.lowercase().trim()
+    }
 
     private val _secondiMovimento = MutableLiveData(0L)
     val secondiMovimentoLiveData: LiveData<Long> = _secondiMovimento
@@ -183,18 +193,23 @@ object LocationRepository {
 
         if (!isRecording) return
 
-        val speedKmh = (loc.speed * 3.6).toInt()
-        updateVelocita(speedKmh)
+        val speedKmhFloat = loc.speed * 3.6f
+        updateVelocita(speedKmhFloat)
 
         // Usiamo la quota filtrata (se disponibile) o quella MSL per il punto della traccia
         val quotaPunto = oldQuotaEMA ?: mslValida
         val currentPoint = GeoPoint(loc.latitude, loc.longitude, quotaPunto)
-        // Se la velocità è < 2 km/h e siamo molto vicini all'ultimo punto registrato (< 5 metri),
+
+        // Soglie adattive in base all'attività (mtb vs trekking)
+        val minNoiseSpeed = if (currentActivityType == "trekking") 0.5f else 1.5f
+        val minNoiseDistance = if (currentActivityType == "trekking") 2.0 else 5.0
+
+        // Se la velocità è inferiore alla soglia e siamo molto vicini all'ultimo punto registrato,
         // ignoriamo il punto per evitare "rumore" nella traccia mentre si è fermi.
-        if (speedKmh < 2 && trackPointsList.isNotEmpty()) {
+        if (speedKmhFloat < minNoiseSpeed && trackPointsList.isNotEmpty()) {
             val lastPoint = trackPointsList.last()
             val distanceFromLast = MapUtils.getDistanceInMeters(lastPoint, currentPoint)
-            if (distanceFromLast < 5.0) {
+            if (distanceFromLast < minNoiseDistance) {
                 return // Esci senza aggiungere il punto alla lista né al DB
             }
         }
@@ -291,7 +306,7 @@ object LocationRepository {
                 updateGainLossGps(mslValida) // Passiamo solo la quota msl
             }
         }
-        if (speedKmh > 2) { // Calcola pendenza solo in movimento
+        if (speedKmhFloat > 1.5f) { // Calcola pendenza solo in movimento
             referencePointForSlope?.let { ref ->
                 val dist = ref.distanceToAsDouble(currentPoint)
                 if (dist >= SLOPE_CALCULATION_DISTANCE_THRESHOLD) {
@@ -368,7 +383,15 @@ object LocationRepository {
     }
 
 
-    fun updateVelocita(v: Int) { _velocitaKmh.postValue(v) }
+    fun updateVelocita(vFloat: Float) {
+        _velocitaKmhFloat.postValue(vFloat)
+        _velocitaKmh.postValue(vFloat.toInt())
+    }
+
+    fun updateVelocita(vInt: Int) {
+        updateVelocita(vInt.toFloat())
+    }
+
     fun updateMslAltitude(a: Double) { _mslAltitude.postValue(a) }
     fun updateGeoidSeparation(s: Double) { geoidSeparation = s }
     fun updateGpsStatus(s: String) { _gpsStatus.postValue(s) }
@@ -425,7 +448,10 @@ object LocationRepository {
     }
 
     fun incrementMovementSeconds() {
-        if (isRecording && (_velocitaKmh.value ?: 0) > 2) { // 2 km/h soglia minima
+        val curSpeed = _velocitaKmhFloat.value ?: 0.0f
+        val minMovingSpeedThreshold = if (currentActivityType == "trekking") 0.6f else 2.0f
+
+        if (isRecording && curSpeed >= minMovingSpeedThreshold) {
             secondiMovimento++
             _secondiMovimento.postValue(secondiMovimento)
         }

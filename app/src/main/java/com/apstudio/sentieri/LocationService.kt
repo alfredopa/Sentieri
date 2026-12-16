@@ -459,6 +459,7 @@ class LocationService : LifecycleService() {
 
         val activityType =
             intent?.getStringExtra("ACTIVITY_TYPE") ?: "mtb" // Usa mountain_bike se null
+        LocationRepository.setActivityType(activityType)
         //Log.d(TAG, "Servizio avviato con tipo attività: $activityType")
 
         when (activityType) {
@@ -579,9 +580,8 @@ class LocationService : LifecycleService() {
         val parts = message.split(",")
         if (parts.size > 7 && parts[3].isNotEmpty()) { // Check if the message is valid and has enough fields
             speedKnots = parts[7].toDoubleOrNull() ?: 0.0
-            speedKmh = (speedKnots * 1.852).toInt()
-            LocationRepository.updateVelocita(speedKmh)
-            //Log.d("NMEA",  "Velocità (GPRMC): %.2f nodi, %.2f km/h, $speedKnots, $speedKmh")
+            val speedFloat = (speedKnots * 1.852).toFloat()
+            LocationRepository.updateVelocita(speedFloat)
         }
     }
 
@@ -589,9 +589,8 @@ class LocationService : LifecycleService() {
         val parts = message.split(",")
         if (parts.size > 7) {
             speedKnots = parts[5].toDoubleOrNull() ?: 0.0
-            speedKmh = (parts[7].toDoubleOrNull() ?: (speedKnots * 1.852)).toInt()
-            LocationRepository.updateVelocita(speedKmh)
-            //Log.d("NMEA",  "Velocità (GNVTG): %.2f nodi, %.2f km/h, $speedKnots, $speedKmh")
+            val speedFloat = (parts[7].toDoubleOrNull() ?: (speedKnots * 1.852)).toFloat()
+            LocationRepository.updateVelocita(speedFloat)
         }
     }
 
