@@ -381,12 +381,11 @@ object MapUtils {
 
     fun formatDecimal(value: Float): String = DecimalFormat("#.##").format(value)
 
-    fun dataOraIso8601(): String = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC).format(LocalDateTime.now())
+    fun dataOraIso8601(): String = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC).format(Instant.now())
 
     fun convertMillisToISO8601JavaTime(timestampMillis: Long): String {
         val instant = Instant.ofEpochMilli(timestampMillis)
-        val localDateTime = LocalDateTime.ofInstant(instant, ZoneId.systemDefault())
-        return DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").format(localDateTime)
+        return DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC).format(instant)
     }
 
     fun getFileNameFromUri(context: Context, uri: Uri): String {
