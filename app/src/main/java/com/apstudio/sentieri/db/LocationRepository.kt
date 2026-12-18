@@ -201,8 +201,8 @@ object LocationRepository {
         val currentPoint = GeoPoint(loc.latitude, loc.longitude, quotaPunto)
 
         // Soglie adattive in base all'attività (mtb vs trekking)
-        val minNoiseSpeed = if (currentActivityType == "trekking") 0.5f else 1.5f
-        val minNoiseDistance = if (currentActivityType == "trekking") 2.0 else 5.0
+        val minNoiseSpeed = if (currentActivityType == "trekking") 0.2f else 0.8f
+        val minNoiseDistance = if (currentActivityType == "trekking") 0.8 else 2.0
 
         // Se la velocità è inferiore alla soglia e siamo molto vicini all'ultimo punto registrato,
         // ignoriamo il punto per evitare "rumore" nella traccia mentre si è fermi.
@@ -449,7 +449,7 @@ object LocationRepository {
 
     fun incrementMovementSeconds() {
         val curSpeed = _velocitaKmhFloat.value ?: 0.0f
-        val minMovingSpeedThreshold = if (currentActivityType == "trekking") 0.6f else 2.0f
+        val minMovingSpeedThreshold = if (currentActivityType == "trekking") 0.3f else 1.0f
 
         if (isRecording && curSpeed >= minMovingSpeedThreshold) {
             secondiMovimento++

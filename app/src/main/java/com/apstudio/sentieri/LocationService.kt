@@ -94,9 +94,9 @@ class LocationService : LifecycleService() {
     companion object {
         private const val LOCATION_SERVICE_CHANNEL = 1234 // canale delle notifiche
         private var LOCATION_UPDATE_INTERVAL_MS = 3000L
-        private var MIN_DISTANCE_CHANGE_METERS = 6f
+        private var MIN_DISTANCE_CHANGE_METERS = 2f
 
-        private const val MIN_ACCURACY_METERS = 40f
+        private const val MIN_ACCURACY_METERS = 50f
         
         // Azioni Bluetooth
         const val ACTION_START_SCAN = "com.apstudio.sentieri.ACTION_START_SCAN"
@@ -464,19 +464,18 @@ class LocationService : LifecycleService() {
 
         when (activityType) {
             "mtb" -> {
-                LOCATION_UPDATE_INTERVAL_MS = 3000L // 4 secondi
-                MIN_DISTANCE_CHANGE_METERS = 7f// 6 metri
+                LOCATION_UPDATE_INTERVAL_MS = 3000L
+                MIN_DISTANCE_CHANGE_METERS = 3f
             }
 
             "trekking" -> {
-                LOCATION_UPDATE_INTERVAL_MS = 5000L // 2 secondi
-                MIN_DISTANCE_CHANGE_METERS = 6f       //3 metri
-            }
-            // Puoi aggiungere altri casi qui, es. "corsa"
-            else -> {
-                // Default di sicurezza
                 LOCATION_UPDATE_INTERVAL_MS = 3000L
-                MIN_DISTANCE_CHANGE_METERS = 7f
+                MIN_DISTANCE_CHANGE_METERS = 1f
+            }
+
+            else -> {
+                LOCATION_UPDATE_INTERVAL_MS = 3000L
+                MIN_DISTANCE_CHANGE_METERS = 2f
             }
         }
         return START_STICKY
