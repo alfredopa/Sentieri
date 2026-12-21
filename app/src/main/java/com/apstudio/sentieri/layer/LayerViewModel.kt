@@ -229,6 +229,8 @@ private suspend fun actuallyOpenAndConfigGeoPackage(): Boolean = withContext(Dis
             tableName.contains("alberi_monumentali", ignoreCase = true) -> R.drawable.alberi_monumentali
             tableName.contains("Grotte", ignoreCase = true) -> R.drawable.grotta
             tableName.contains("nur_data", ignoreCase = true) -> R.drawable.nuraghe
+            tableName.contains("Chiese campestri", ignoreCase = true) -> R.drawable.chiesa
+            tableName.contains("Vette punti quotati", ignoreCase = true) -> R.drawable.vette
             else -> 0 // 0 usa il pallino colorato predefinito
         }
     }
