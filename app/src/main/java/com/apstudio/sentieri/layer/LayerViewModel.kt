@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
+import com.apstudio.sentieri.R
 import com.apstudio.sentieri.db.FieldSchemaInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -207,7 +208,8 @@ private suspend fun actuallyOpenAndConfigGeoPackage(): Boolean = withContext(Dis
                             //numRecord = count.toInt(),
                             colore = color,
                             readData = false, // Inizia come non letta
-                            listOverlay = null // Inizia senza overlay
+                            listOverlay = null, // Inizia senza overlay
+                            iconResId = getIconaPerLayer(tableName)   //R.drawable.grotta
                         )
                     )
                 }
@@ -219,6 +221,15 @@ private suspend fun actuallyOpenAndConfigGeoPackage(): Boolean = withContext(Dis
             Log.e(TAG, "Error populating featureList from GeoPackage.", e)
             // Gestisci l'errore, magari pulendo featureList o notificando l'UI
             featureList.clear()
+        }
+    }
+
+    fun getIconaPerLayer(tableName: String): Int {
+        return when {
+            tableName.contains("alberi_monumentali", ignoreCase = true) -> R.drawable.alberi_monumentali
+            tableName.contains("Grotte", ignoreCase = true) -> R.drawable.grotta
+            tableName.contains("nur_data", ignoreCase = true) -> R.drawable.nuraghe
+            else -> 0 // 0 usa il pallino colorato predefinito
         }
     }
 

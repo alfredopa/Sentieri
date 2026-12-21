@@ -147,6 +147,8 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapController
+import android.graphics.drawable.BitmapDrawable
+import com.apstudio.sentieri.layer.GridMarkerClusterer
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.FolderOverlay
 import org.osmdroid.views.overlay.MapEventsOverlay
@@ -3641,7 +3643,74 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
     private fun creaOverlayPunti(
         points: MutableList<IGeoPoint>,
         featureInfo: FeatureTableInfo
-    ): List<org.osmdroid.views.overlay.Overlay> { // <-- MODIFICA CHIAVE
+    ): List<org.osmdroid.views.overlay.Overlay> {
+        return if (featureInfo.useCluster) {
+            creaOverlayPuntiCluster(points, featureInfo)
+        } else {
+            creaOverlayPuntiFast(points, featureInfo)
+        }
+    }
+
+    private fun creaOverlayPuntiCluster(
+        points: MutableList<IGeoPoint>,
+        featureInfo: FeatureTableInfo
+    ): List<org.osmdroid.views.overlay.Overlay> {
+        val layerColor = try {
+            if (featureInfo.colore.isNotBlank() && featureInfo.colore != "RANDOM") {
+                featureInfo.colore.toColorInt()
+            } else {
+                Color.parseColor("#0277BD")
+            }
+        } catch (_: IllegalArgumentException) {
+            Color.parseColor("#0277BD")
+        }
+
+        val clusterer = GridMarkerClusterer(mapView.context).apply {
+            name = featureInfo.name
+            setGridSize(60)
+            clusterColor = layerColor
+            onSingleMarkerClick = { label ->
+                mostraAlertDialogSemplice(label)
+            }
+        }
+
+        if (featureInfo.clusterIconResId != 0) {
+            val drawable = ContextCompat.getDrawable(requireContext(), featureInfo.clusterIconResId)
+            if (drawable is BitmapDrawable) {
+                clusterer.setIcon(drawable.bitmap)
+            }
+        }
+
+        val layerIconDrawable = if (featureInfo.iconResId != 0) {
+            AppCompatResources.getDrawable(requireContext(), featureInfo.iconResId)
+        } else null
+
+        points.forEach { point ->
+            val label = (point as? LabelledGeoPoint)?.label ?: featureInfo.name
+            val marker = Marker(mapView).apply {
+                position = GeoPoint(point.latitude, point.longitude)
+                title = label
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                if (layerIconDrawable != null) {
+                    icon = layerIconDrawable
+                }
+                setOnMarkerClickListener { m, _ ->
+                    if (!m.title.isNullOrEmpty()) {
+                        mostraAlertDialogSemplice(m.title)
+                    }
+                    true
+                }
+            }
+            clusterer.add(marker)
+        }
+
+        return listOf(clusterer)
+    }
+
+    private fun creaOverlayPuntiFast(
+        points: MutableList<IGeoPoint>,
+        featureInfo: FeatureTableInfo
+    ): List<org.osmdroid.views.overlay.Overlay> {
         val theme = SimplePointTheme(points, false)
         // create label style
         val textStyle = Paint().apply {

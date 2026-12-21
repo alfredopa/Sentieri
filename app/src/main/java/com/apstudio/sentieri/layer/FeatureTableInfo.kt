@@ -12,5 +12,7 @@ data class FeatureTableInfo(
     val colore: String,
     var readData: Boolean = false,
     val clusterIconResId: Int = 0,// ID risorsa per l'icona del cluster (opzionale)
+    val iconResId: Int = 0, // ID risorsa per l'icona dei marker del layer (opzionale)
+    var useCluster: Boolean = true, // Se true usa GridMarkerClusterer, altrimenti SimpleFastPointOverlay
     var listOverlay: MutableList<Overlay>? = null
 )
