@@ -226,11 +226,13 @@ private suspend fun actuallyOpenAndConfigGeoPackage(): Boolean = withContext(Dis
 
     fun getIconaPerLayer(tableName: String): Int {
         return when {
-            tableName.contains("alberi_monumentali", ignoreCase = true) -> R.drawable.alberi_monumentali
-            tableName.contains("Grotte", ignoreCase = true) -> R.drawable.grotta
-            tableName.contains("nur_data", ignoreCase = true) -> R.drawable.nuraghe
-            tableName.contains("Chiese campestri", ignoreCase = true) -> R.drawable.chiesa
-            tableName.contains("Vette punti quotati", ignoreCase = true) -> R.drawable.vette
+            tableName == "alberi_monumentali" -> R.drawable.alberi_monumentali
+            tableName == "Grotte" -> R.drawable.grotta
+            tableName == "nur_data" -> R.drawable.nuraghe
+            tableName == "Chiese campestri" -> R.drawable.chiesa
+            tableName == "Vette punti quotati" -> R.drawable.vette
+            tableName == "beni_paesaggistici_2014" -> R.drawable.bene
+            tableName == "sorgenti" -> R.drawable.sorgente
             else -> 0 // 0 usa il pallino colorato predefinito
         }
     }
