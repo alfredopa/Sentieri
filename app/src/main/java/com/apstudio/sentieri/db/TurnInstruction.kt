@@ -13,27 +13,31 @@ data class TurnInstruction(
 ) {
     val description: String
         get() = when (turnType) {
-            TurnType.LEFT, TurnType.TSHL -> "Gira a sinistra"
-            TurnType.RIGHT, TurnType.TSHR -> "Gira a destra"
+            TurnType.LEFT -> "Gira a sinistra"
+            TurnType.RIGHT -> "Gira a destra"
+            TurnType.TSHL -> "Svolta decisa a sinistra"
+            TurnType.TSHR -> "Svolta decisa a destra"
             TurnType.TSLL -> "Tieni la sinistra"
             TurnType.TSLR -> "Tieni la destra"
-            else -> ""
+            TurnType.U_TURN -> "Inversione a U"
         }
 
     @get:DrawableRes
     val iconRes: Int
         get() = when (turnType) {
-            TurnType.LEFT, TurnType.TSHL -> R.drawable.ic_turn_left
-            TurnType.RIGHT, TurnType.TSHR -> R.drawable.ic_turn_right
+            TurnType.LEFT -> R.drawable.ic_turn_left
+            TurnType.RIGHT -> R.drawable.ic_turn_right
+            TurnType.TSHL -> R.drawable.ic_turn_left
+            TurnType.TSHR -> R.drawable.ic_turn_right
             TurnType.TSLL -> R.drawable.ic_turn_slight_left
             TurnType.TSLR -> R.drawable.ic_turn_slight_right
-            else -> R.drawable.ic_turn_slight_right // Fallback
+            TurnType.U_TURN -> R.drawable.ic_turn_u_turn
         }
 }
 
 enum class TurnType {
-    LEFT,          // TL, LEFT, L, SHARP LEFT
-    RIGHT,         // TR, RIGHT, R, SHARP RIGHT
+    LEFT,          // TL, LEFT, L
+    RIGHT,         // TR, RIGHT, R
     TSHL,          // TSHL (Sharp Left)
     TSHR,          // TSHR (Sharp Right)
     TSLL,          // TSLL (Slight Left / Keep Left / KL)
@@ -51,7 +55,7 @@ enum class TurnType {
                 clean == "TSHR" || clean == "SHARPRIGHT" -> TSHR
                 clean == "TSLL" || clean == "SLIGHTLEFT" || clean == "KEEPLEFT" || clean == "KL" -> TSLL
                 clean == "TSLR" || clean == "SLIGHTRIGHT" || clean == "KEEPRIGHT" || clean == "KR" -> TSLR
-                // U-Turns are explicitly ignored by returning null
+                clean == "TU" || clean == "TRU" || clean == "UTURN" -> U_TURN
                 else -> null
             }
         }

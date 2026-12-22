@@ -1292,15 +1292,26 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
             }
         }
 
+        var lastAnnouncedTurnIndex = -1
+
         viewModel.distToNextTurn.observe(viewLifecycleOwner) { dist ->
             val turn = viewModel.nextTurn.value
             if (turn != null) {
-                Log.d(TAG, "distToNextTurn: dist=${dist.toInt()}m, turn=${turn.turnType}")
+                val sogliaAvviso = try {
+                    preferenze.getString("distanza_avviso_bivio", "80")?.toDouble() ?: 80.0
+                } catch (_: Exception) { 80.0 }
 
-                // Mostra il pannello se vicini (soglia a meno di 80 metri dal bivio)
-                if (dist in 0.0..80.0) {
+                Log.d(TAG, "distToNextTurn: dist=${dist.toInt()}m, soglia=${sogliaAvviso.toInt()}m, turn=${turn.turnType}")
+
+                // Mostra i pannelli di navigazione e del cruscotto se ci troviamo entro la distanza impostata dal bivio
+                if (dist in 0.0..sogliaAvviso) {
                     binding.panelNavigation.visibility = View.VISIBLE
-                    binding.cruscotto.panelNextTurn.visibility = View.GONE
+                    binding.cruscotto.panelNextTurn.visibility = View.VISIBLE
+
+                    if (turn.pointIndex != lastAnnouncedTurnIndex) {
+                        lastAnnouncedTurnIndex = turn.pointIndex
+                        playTurnAlertSound()
+                    }
                 } else {
                     binding.panelNavigation.visibility = View.GONE
                     binding.cruscotto.panelNextTurn.visibility = View.GONE
@@ -1317,6 +1328,10 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                     binding.cruscotto.tvTurnDist.setTextColor("#00BCD4".toColorInt())
                     binding.tvNavDist.setTextColor("#00BCD4".toColorInt())
                 }
+            } else {
+                binding.panelNavigation.visibility = View.GONE
+                binding.cruscotto.panelNextTurn.visibility = View.GONE
+                lastAnnouncedTurnIndex = -1
             }
         }
 
@@ -1325,6 +1340,15 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
         syncLayerVisuals()
         ripristinaStatoMappa()
         mapView.invalidate()
+    }
+
+    private fun playTurnAlertSound() {
+        try {
+            val toneG = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80)
+            toneG.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 250)
+        } catch (e: Exception) {
+            Log.e(TAG, "Errore durante la riproduzione del suono di svolta", e)
+        }
     }
 
     private fun salvaLayerAttiviInPrefs() {
@@ -4305,6 +4329,8 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                         }
                         
                         val turnInstructions = mutableListOf<TurnInstruction>()
+                        var lastMatchedIndex = 0
+
                         allRoutePoints.forEach { rtept ->
                             var type = TurnType.fromBRouterSymbol(rtept.turnCode)
                             if (type == null) {
@@ -4314,21 +4340,30 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                                 type = TurnType.fromBRouterSymbol(rtept.sym)
                             }
                             
-                            Log.d(TAG, "BRouter route point: turnCode='${rtept.turnCode}', desc='${rtept.description}', sym='${rtept.sym}', TurnType=$type, lat=${rtept.latitude}, lon=${rtept.longitude}")
+                            Log.d(TAG, "BRouter route point: turnCode='${rtept.turnCode}', desc='${rtept.description}', sym='${rtept.sym}', offset=${rtept.offsetDistance}, TurnType=$type, lat=${rtept.latitude}, lon=${rtept.longitude}")
                             
                             if (type != null) {
                                 val wpGeo = GeoPoint(rtept.latitude, rtept.longitude)
+                                val explicitOffset = rtept.offsetDistance?.toInt()
                                 var minIndex = -1
                                 var minDistance = Double.MAX_VALUE
-                                for (i in points.indices) {
-                                    val d = wpGeo.distanceToAsDouble(points[i])
-                                    if (d < minDistance) {
-                                        minDistance = d
-                                        minIndex = i
+
+                                if (explicitOffset != null && explicitOffset in points.indices && explicitOffset >= lastMatchedIndex) {
+                                    minIndex = explicitOffset
+                                    minDistance = 0.0
+                                } else {
+                                    // Cerca partendo dall'ultimo indice abbinato per preservare l'ordine sequenziale lungo la traccia
+                                    for (i in lastMatchedIndex until points.size) {
+                                        val d = wpGeo.distanceToAsDouble(points[i])
+                                        if (d < minDistance) {
+                                            minDistance = d
+                                            minIndex = i
+                                        }
                                     }
                                 }
                                 
                                 if (minIndex != -1 && minDistance < 150.0) {
+                                    lastMatchedIndex = minIndex
                                     val distAlong = if (currentLayer != null && minIndex < currentLayer.distanzeCumulative.size) {
                                         currentLayer.distanzeCumulative[minIndex]
                                     } else (rtept.offsetDistance ?: 0.0)
