@@ -450,21 +450,45 @@ class SentieriViewModel(private val repository: SentieriRepo, application: Appli
                 }
             }
 
+            val isLoopTrack = points.size > 2 && points.first().distanceToAsDouble(points.last()) < 50.0
+
             // Se la posizione precedente non era impostata o la distanza nella finestra supera 50m,
             // cerca il punto più vicino su tutta la traccia per evitare falsi allarmi o stalli.
             if (lastClosestIndex == -1 || minDistance > 50.0) {
-                var globalClosestIndex = -1
                 var globalMinDistance = Double.MAX_VALUE
+                val distances = DoubleArray(points.size)
+
                 for (i in points.indices) {
                     val dist = currentLocation.distanceToAsDouble(points[i])
+                    distances[i] = dist
                     if (dist < globalMinDistance) {
                         globalMinDistance = dist
-                        globalClosestIndex = i
                     }
                 }
-                if (globalClosestIndex != -1) {
-                    closestIndex = globalClosestIndex
-                    minDistance = globalMinDistance
+
+                // Trova tutti i candidati entro una tolleranza dal minimo (es. entro 15 metri)
+                val tolerance = 15.0
+                val candidateIndices = mutableListOf<Int>()
+                for (i in points.indices) {
+                    // Per i percorsi ad anello: se l'utente è nella prima metà del percorso,
+                    // escludi i punti dell'ultimo 15% per evitare l'aggancio prematuro alla fine del percorso
+                    if (isLoopTrack && lastClosestIndex != -1 && lastClosestIndex < points.size / 2 && i > (points.size * 0.85).toInt()) {
+                        continue
+                    }
+                    if (distances[i] <= globalMinDistance + tolerance) {
+                        candidateIndices.add(i)
+                    }
+                }
+
+                if (candidateIndices.isNotEmpty()) {
+                    // Se lastClosestIndex == -1 (inizio navigazione su anello), preferisci l'indice più piccolo (il punto di partenza)
+                    if (lastClosestIndex == -1) {
+                        closestIndex = candidateIndices.first()
+                    } else {
+                        // Altrimenti scegli l'indice più vicino al lastClosestIndex tra i candidati validi
+                        closestIndex = candidateIndices.minByOrNull { kotlin.math.abs(it - lastClosestIndex) } ?: candidateIndices.first()
+                    }
+                    minDistance = distances[closestIndex]
                 }
             }
 
