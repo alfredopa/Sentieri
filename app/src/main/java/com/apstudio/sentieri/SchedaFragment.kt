@@ -82,6 +82,7 @@ class SchedaFragment : Fragment(), MenuProvider {
     private val poiDBList = mutableListOf<PoiDB>()
     private lateinit var percorso: Polyline
     private var puntiOriginali: List<GeoPoint> = emptyList()
+    private var currentSentiero: Sentieri? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -288,6 +289,7 @@ class SchedaFragment : Fragment(), MenuProvider {
                         if (existingItem != null) {
                             val index = viewModel.layerItems.indexOf(existingItem)
                             viewModel.layerItems[index] = existingItem.copy(
+                                id = idSentiero,
                                 abilitato = true,
                                 segui = segui,
                                 punti = puntiOriginali.toList(),
@@ -295,13 +297,15 @@ class SchedaFragment : Fragment(), MenuProvider {
                                 fotos = viewModel.fotoList.toList(),
                                 distanzeCumulative = cache.first,
                                 asceseCumulative = cache.second,
-                                disceseCumulative = cache.third
+                                disceseCumulative = cache.third,
+                                dataOra = currentSentiero?.DataOra ?: existingItem.dataOra,
+                                dataFine = currentSentiero?.DataFine ?: existingItem.dataFine
                             )
                         } else {
                             viewModel.layerItems.add(
                                 LayerItem(
-                                    viewModel.titoloTracciaDaSeguire,
-                                    true,
+                                    nome = viewModel.titoloTracciaDaSeguire,
+                                    abilitato = true,
                                     direzione = false,
                                     segui = segui,
                                     distanza = viewModel.trackDistanza,
@@ -312,7 +316,10 @@ class SchedaFragment : Fragment(), MenuProvider {
                                     fotos = viewModel.fotoList.toList(),
                                     distanzeCumulative = cache.first,
                                     asceseCumulative = cache.second,
-                                    disceseCumulative = cache.third
+                                    disceseCumulative = cache.third,
+                                    id = idSentiero,
+                                    dataOra = currentSentiero?.DataOra ?: "",
+                                    dataFine = currentSentiero?.DataFine ?: ""
                                 )
                             )
                         }
@@ -389,6 +396,7 @@ class SchedaFragment : Fragment(), MenuProvider {
     }
 
     private fun aggiornaTestiScheda(sentiero: Sentieri) {
+        currentSentiero = sentiero
         binding.txNome.text = sentiero.nome
         binding.txDistanza.text = MapUtils.formattastring(sentiero.lunghezza.toInt())
         //binding.txDistanza.text = it.prnLunghezza()

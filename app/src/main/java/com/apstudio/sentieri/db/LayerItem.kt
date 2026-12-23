@@ -24,5 +24,8 @@ data class LayerItem(
     var distanzeCumulative: List<Double> = emptyList(),
     var asceseCumulative: List<Double> = emptyList(),
     var disceseCumulative: List<Double> = emptyList(),
-    var turnInstructions: List<TurnInstruction> = emptyList()
+    var turnInstructions: List<TurnInstruction> = emptyList(),
+    val id: Int? = null,
+    var dataOra: String = "",
+    var dataFine: String = ""
 )

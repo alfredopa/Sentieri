@@ -643,12 +643,30 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
 
             lifecycleScope.launch {
                 selectedItems.forEach { sentiero ->
-                    // Evita duplicati
-                    if (viewModel.layerItems.none { it.nome == sentiero.nome }) {
+                    // Evita duplicati verificando l'ID se disponibile, o il nome se l'ID è nullo/0
+                    val giaCaricato = viewModel.layerItems.any { item ->
+                        if (item.id != null && item.id != 0 && sentiero.id != 0) {
+                            item.id == sentiero.id
+                        } else {
+                            item.nome == sentiero.nome
+                        }
+                    }
+
+                    if (!giaCaricato) {
                         val punti = viewModel.getPointsForSentiero(sentiero.id)
                         val cache = MapUtils.generaCacheStatistiche(punti)
+
+                        // Se esiste già in lista un'altra traccia con lo stesso nome,
+                        // la distinguiamo aggiungendo l'ID al nome del layer per chiarezza
+                        val nomeLayer = if (viewModel.layerItems.any { it.nome == sentiero.nome }) {
+                            "${sentiero.nome} (${sentiero.id})"
+                        } else {
+                            sentiero.nome
+                        }
+
                         val item = LayerItem(
-                            nome = sentiero.nome,
+                            id = sentiero.id,
+                            nome = nomeLayer,
                             abilitato = true,
                             direzione = false,
                             segui = false,
@@ -658,7 +676,9 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                             punti = punti,
                             distanzeCumulative = cache.first,
                             asceseCumulative = cache.second,
-                            disceseCumulative = cache.third
+                            disceseCumulative = cache.third,
+                            dataOra = sentiero.DataOra,
+                            dataFine = sentiero.DataFine
                         )
                         viewModel.layerItems.add(item)
                     }
@@ -1376,6 +1396,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                             val punti = viewModel.getPointsForSentiero(sentiero.id)
                             val cache = MapUtils.generaCacheStatistiche(punti)
                             val item = LayerItem(
+                                id = sentiero.id,
                                 nome = sentiero.nome,
                                 abilitato = true,
                                 direzione = false,
@@ -1386,7 +1407,9 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                                 punti = punti,
                                 distanzeCumulative = cache.first,
                                 asceseCumulative = cache.second,
-                                disceseCumulative = cache.third
+                                disceseCumulative = cache.third,
+                                dataOra = sentiero.DataOra,
+                                dataFine = sentiero.DataFine
                             )
                             newItems.add(item)
                         }

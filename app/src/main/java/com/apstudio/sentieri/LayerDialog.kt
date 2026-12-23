@@ -119,10 +119,23 @@ class LayerDialog : Fragment() {
                         setPadding(40, 20, 40, 20)
                     }
                     
+                    val dtInizioStr = if (item.dataOra.isNotBlank()) MapUtils.prnDataFromUtc(item.dataOra) else ""
+                    val dtFineStr = if (item.dataFine.isNotBlank()) MapUtils.prnDataFromUtc(item.dataFine) else ""
+
+                    val textDetails = StringBuilder().apply {
+                        append("\nDistanza: ").append(String.format("%,d", item.distanza.toInt())).append(" m")
+                        append("\nAscesa: ").append(String.format("%,d", item.ascesa)).append(" m")
+                        append("\nDiscesa: ").append(String.format("%,d", item.discesa)).append(" m")
+                        if (dtInizioStr.isNotBlank()) {
+                            append("\nData inizio: ").append(dtInizioStr)
+                        }
+                        if (dtFineStr.isNotBlank()) {
+                            append("\nData fine: ").append(dtFineStr)
+                        }
+                    }.toString()
+
                     val infoText = TextView(context).apply {
-                        text = "\nDistanza: ${String.format("%,d", item.distanza.toInt())} m" +
-                               "\nAscesa: ${String.format("%,d", item.ascesa)} m" +
-                               "\nDiscesa: ${String.format("%,d", item.discesa)} m"
+                        text = textDetails
                         textSize = 16f
                     }
                     layout.addView(infoText)

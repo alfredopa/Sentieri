@@ -225,14 +225,14 @@ private suspend fun actuallyOpenAndConfigGeoPackage(): Boolean = withContext(Dis
     }
 
     fun getIconaPerLayer(tableName: String): Int {
-        return when {
-            tableName == "alberi_monumentali" -> R.drawable.alberi_monumentali
-            tableName == "Grotte" -> R.drawable.grotta
-            tableName == "nur_data" -> R.drawable.nuraghe
-            tableName == "Chiese campestri" -> R.drawable.chiesa
-            tableName == "Vette punti quotati" -> R.drawable.vette
-            tableName == "beni_paesaggistici_2014" -> R.drawable.bene
-            tableName == "sorgenti" -> R.drawable.sorgente
+        return when (tableName) {
+            "alberi_monumentali" -> R.drawable.alberi_monumentali
+            "Grotte" -> R.drawable.grotta
+            "nur_data" -> R.drawable.nuraghe
+            "Chiese campestri" -> R.drawable.chiesa
+            "Vette punti quotati" -> R.drawable.vette
+            "beni_paesaggistici_2014" -> R.drawable.bene
+            "sorgenti" -> R.drawable.sorgente
             else -> 0 // 0 usa il pallino colorato predefinito
         }
     }
