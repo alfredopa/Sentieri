@@ -522,7 +522,12 @@ class SentieriViewModel(private val repository: SentieriRepo, application: Appli
             _remainingDMeno.postValue(remDMeno)
 
             // 3. CALCOLO PROSSIMA SVOLTA TRAMITE MACCHINA A STATI (GpxNavigationManager)
-            val (nextTurnCandidate, distToNextTurnMeters) = navigationManager.onLocationUpdate(currentLocation, points, closestIndex)
+            val (nextTurnCandidate, distToNextTurnMeters) = navigationManager.onLocationUpdate(
+                currentLocation,
+                points,
+                closestIndex,
+                layerItem.distanzeCumulative
+            )
 
             if (nextTurnCandidate != null) {
                 _nextTurn.postValue(nextTurnCandidate)

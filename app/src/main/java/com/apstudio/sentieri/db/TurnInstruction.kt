@@ -72,19 +72,30 @@ class GpxNavigationManager {
     fun onLocationUpdate(
         currentLocation: GeoPoint,
         points: List<GeoPoint>,
-        closestIndex: Int
+        closestIndex: Int,
+        distanzeCumulative: List<Double> = emptyList()
     ): Pair<TurnInstruction?, Double> {
         if (instructions.isEmpty() || closestIndex < 0 || points.isEmpty()) {
             return Pair(null, 0.0)
         }
+
+        // Trova la prossima svolta il cui indice si trova dopo l'indice GPS corrente sulla traccia
         val nextInstruction = instructions.firstOrNull { it.pointIndex > closestIndex }
             ?: return Pair(null, 0.0)
 
-        val targetPoint = nextInstruction.geoPoint
-            ?: points.getOrNull(nextInstruction.pointIndex)
-            ?: return Pair(null, 0.0)
+        // Calcola la distanza residua lungo lo sviluppo della traccia se la cache delle distanze è presente
+        val distMeters = if (distanzeCumulative.isNotEmpty() &&
+            nextInstruction.pointIndex < distanzeCumulative.size &&
+            closestIndex < distanzeCumulative.size
+        ) {
+            maxOf(0.0, distanzeCumulative[nextInstruction.pointIndex] - distanzeCumulative[closestIndex])
+        } else {
+            val targetPoint = nextInstruction.geoPoint
+                ?: points.getOrNull(nextInstruction.pointIndex)
+                ?: return Pair(null, 0.0)
+            currentLocation.distanceToAsDouble(targetPoint)
+        }
 
-        val distMeters = currentLocation.distanceToAsDouble(targetPoint)
         return Pair(nextInstruction, distMeters)
     }
 

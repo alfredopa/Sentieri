@@ -1304,8 +1304,6 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
             if (turn != null) {
                 binding.imgNavTurn.setImageResource(turn.iconRes)
                 binding.tvNavDesc.text = turn.description
-                binding.cruscotto.iconTurn.setImageResource(turn.iconRes)
-                binding.cruscotto.tvTurnDesc.text = turn.description
             } else {
                 binding.panelNavigation.visibility = View.GONE
                 binding.cruscotto.panelNextTurn.visibility = View.GONE
@@ -1323,10 +1321,9 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
 
                 Log.d(TAG, "distToNextTurn: dist=${dist.toInt()}m, soglia=${sogliaAvviso.toInt()}m, turn=${turn.turnType}")
 
-                // Mostra i pannelli di navigazione e del cruscotto se ci troviamo entro la distanza impostata dal bivio
+                // Mostra il pannello di navigazione superiore se ci troviamo entro la distanza impostata dal bivio
                 if (dist in 0.0..sogliaAvviso) {
                     binding.panelNavigation.visibility = View.VISIBLE
-                    binding.cruscotto.panelNextTurn.visibility = View.VISIBLE
 
                     if (turn.pointIndex != lastAnnouncedTurnIndex) {
                         lastAnnouncedTurnIndex = turn.pointIndex
@@ -1334,18 +1331,14 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                     }
                 } else {
                     binding.panelNavigation.visibility = View.GONE
-                    binding.cruscotto.panelNextTurn.visibility = View.GONE
                 }
 
                 val distStr = MapUtils.formattastring(dist.toInt())
-                binding.cruscotto.tvTurnDist.text = distStr
                 binding.tvNavDist.text = distStr
                 
                 if (dist < 20.0) {
-                    binding.cruscotto.tvTurnDist.setTextColor(Color.RED)
                     binding.tvNavDist.setTextColor(Color.RED)
                 } else {
-                    binding.cruscotto.tvTurnDist.setTextColor("#00BCD4".toColorInt())
                     binding.tvNavDist.setTextColor("#00BCD4".toColorInt())
                 }
             } else {
@@ -4338,10 +4331,11 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                         val parser = GpxParser()
                         val gpx = parser.parse(gpxString.byteInputStream())
 
-                        val routes = gpx.routes ?: emptyList()
+                        val routes = gpx?.routes ?: emptyList()
                         val allRoutePoints = routes.flatMap { it.routePoints }
-                        Log.d(TAG, "GPX BRouter contiene ${allRoutePoints.size} route points totali.")
-                        
+                        val gpxTrackPoints = gpx?.tracks?.firstOrNull()?.trackPoints ?: emptyList()
+                        Log.d(TAG, "GPX BRouter contiene ${allRoutePoints.size} route points e ${gpxTrackPoints.size} track points.")
+
                         // Assicurati che il layer abbia la cache delle distanze cumulative generata
                         val currentLayer = viewModel.layerItems.find { it.nome == viewModel.titoloTracciaDaSeguire }
                         if (currentLayer != null && (currentLayer.distanzeCumulative.isEmpty() || currentLayer.distanzeCumulative.size != points.size)) {
@@ -4350,9 +4344,8 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                             currentLayer.asceseCumulative = cache.second
                             currentLayer.disceseCumulative = cache.third
                         }
-                        
-                        val turnInstructions = mutableListOf<TurnInstruction>()
-                        var lastMatchedIndex = 0
+
+                        val rawInstructions = mutableListOf<TurnInstruction>()
 
                         allRoutePoints.forEach { rtept ->
                             var type = TurnType.fromBRouterSymbol(rtept.turnCode)
@@ -4362,44 +4355,58 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                             if (type == null) {
                                 type = TurnType.fromBRouterSymbol(rtept.sym)
                             }
-                            
-                            Log.d(TAG, "BRouter route point: turnCode='${rtept.turnCode}', desc='${rtept.description}', sym='${rtept.sym}', offset=${rtept.offsetDistance}, TurnType=$type, lat=${rtept.latitude}, lon=${rtept.longitude}")
-                            
+
                             if (type != null) {
-                                val wpGeo = GeoPoint(rtept.latitude, rtept.longitude)
+                                val rteptGeo = GeoPoint(rtept.latitude, rtept.longitude)
                                 val explicitOffset = rtept.offsetDistance?.toInt()
                                 var minIndex = -1
                                 var minDistance = Double.MAX_VALUE
 
-                                if (explicitOffset != null && explicitOffset in points.indices && explicitOffset >= lastMatchedIndex) {
-                                    minIndex = explicitOffset
-                                    minDistance = 0.0
+                                // 1. Usa offset come indice diretto di array sui trkpt (0 <= offset < gpxTrackPoints.size)
+                                if (explicitOffset != null && explicitOffset in gpxTrackPoints.indices) {
+                                    val trkpt = gpxTrackPoints[explicitOffset]
+                                    val trkptGeo = GeoPoint(trkpt.latitude, trkpt.longitude)
+
+                                    // Verifica del parser: Logga la distanza tra rtept e trkpts[offset] (~0m)
+                                    val verifDist = rteptGeo.distanceToAsDouble(trkptGeo)
+                                    Log.d(TAG, "[BRouter Verification] rtept ($type, turnCode=${rtept.turnCode}) offset=$explicitOffset -> dist da trkseg.trkpts[$explicitOffset] = ${String.format(Locale.US, "%.2f", verifDist)}m")
+
+                                    // Collega all'indice corrispondente in points
+                                    if (explicitOffset in points.indices && rteptGeo.distanceToAsDouble(points[explicitOffset]) < 30.0) {
+                                        minIndex = explicitOffset
+                                        minDistance = rteptGeo.distanceToAsDouble(points[explicitOffset])
+                                    } else {
+                                        for (i in points.indices) {
+                                            val d = trkptGeo.distanceToAsDouble(points[i])
+                                            if (d < minDistance) {
+                                                minDistance = d
+                                                minIndex = i
+                                            }
+                                        }
+                                    }
                                 } else {
-                                    // Cerca partendo dall'ultimo indice abbinato per preservare l'ordine sequenziale lungo la traccia
-                                    for (i in lastMatchedIndex until points.size) {
-                                        val d = wpGeo.distanceToAsDouble(points[i])
+                                    // Fallback: cerca il punto più vicino geograficamente se offset manca
+                                    for (i in points.indices) {
+                                        val d = rteptGeo.distanceToAsDouble(points[i])
                                         if (d < minDistance) {
                                             minDistance = d
                                             minIndex = i
                                         }
                                     }
                                 }
-                                
+
                                 if (minIndex != -1 && minDistance < 150.0) {
-                                    lastMatchedIndex = minIndex
                                     val distAlong = if (currentLayer != null && minIndex < currentLayer.distanzeCumulative.size) {
                                         currentLayer.distanzeCumulative[minIndex]
-                                    } else (rtept.offsetDistance ?: 0.0)
+                                    } else 0.0
 
-                                    Log.i(TAG, "===> Svolta BRouter ACCETTATA: turnCode='${rtept.turnCode}', desc='${rtept.description}' ($type) al punto $minIndex, coord=($wpGeo), distAlong: ${distAlong.toInt()}m")
-
-                                    turnInstructions.add(
+                                    rawInstructions.add(
                                         TurnInstruction(
                                             pointIndex = minIndex,
                                             distanceAlongTrack = distAlong,
                                             turnType = type,
                                             angle = 0.0,
-                                            geoPoint = wpGeo
+                                            geoPoint = points[minIndex]
                                         )
                                     )
                                 } else {
@@ -4407,7 +4414,14 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                                 }
                             }
                         }
-                        turnInstructions
+
+                        // Ordina per indice e filtra i micro-eventi/artefatti di grafo BRouter
+                        rawInstructions.sortBy { it.pointIndex }
+                        val filteredInstructions = filterMicroTurnArtifacts(
+                            rawInstructions,
+                            currentLayer?.distanzeCumulative ?: emptyList()
+                        )
+                        filteredInstructions
                     } else {
                         Log.e(TAG, "BRouter errore o risposta non valida: $gpxString")
                         emptyList()
@@ -4428,6 +4442,58 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                 Log.w(TAG, "Nessuna istruzione di svolta generata da BRouter per questa traccia.")
             }
         }
+    }
+
+    private fun filterMicroTurnArtifacts(
+        rawInstructions: List<TurnInstruction>,
+        distanzeCumulative: List<Double>
+    ): List<TurnInstruction> {
+        if (rawInstructions.isEmpty()) return emptyList()
+
+        val filtered = mutableListOf<TurnInstruction>()
+
+        for (ins in rawInstructions) {
+            if (filtered.isEmpty()) {
+                filtered.add(ins)
+                continue
+            }
+
+            val prev = filtered.last()
+            val pointDiff = ins.pointIndex - prev.pointIndex
+
+            val distBetween = if (distanzeCumulative.isNotEmpty() &&
+                ins.pointIndex < distanzeCumulative.size &&
+                prev.pointIndex < distanzeCumulative.size
+            ) {
+                distanzeCumulative[ins.pointIndex] - distanzeCumulative[prev.pointIndex]
+            } else {
+                val p1 = prev.geoPoint
+                val p2 = ins.geoPoint
+                if (p1 != null && p2 != null) p1.distanceToAsDouble(p2) else 100.0
+            }
+
+            // Se è un micro-evento (distanza tra svolte < 15 metri oppure differenza tra indici <= 2)
+            if (distBetween < 15.0 || pointDiff <= 2) {
+                // Se la nuova istruzione è un U-turn/Inversione (artefatto tipico del grafo BRouter), ignoralo
+                if (ins.turnType == TurnType.U_TURN) {
+                    Log.d(TAG, "Scartato micro U-turn BRouter al punto #${ins.pointIndex} (dist $distBetween m dal precedente)")
+                    continue
+                }
+                // Se la precedente era un U-turn e la nuova è una svolta reale (LEFT/RIGHT), sostituisci l'U-turn con la svolta
+                if (prev.turnType == TurnType.U_TURN && ins.turnType != TurnType.U_TURN) {
+                    Log.d(TAG, "Sostituito U-turn artefatto con svolta ${ins.turnType} al punto #${ins.pointIndex}")
+                    filtered[filtered.lastIndex] = ins
+                    continue
+                }
+                // Se entrambe sono svolte ravvicinate (< 10m), mantieni la prima e ignora la seconda
+                Log.d(TAG, "Scartata svolta ravvicinata ${ins.turnType} al punto #${ins.pointIndex} (dist $distBetween m)")
+                continue
+            }
+
+            filtered.add(ins)
+        }
+
+        return filtered
     }
 
     private fun calculateRoute(startPoint: GeoPoint, endPoint: GeoPoint) {
