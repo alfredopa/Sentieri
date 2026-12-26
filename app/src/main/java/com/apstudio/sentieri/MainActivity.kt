@@ -317,7 +317,7 @@ class MainActivity :
                         inputStream.copyTo(outputStream)
                     }
                 }
-                Log.d("MainActivity", "Copiato con successo $fileName in ${dbFile.absolutePath}")
+                //Log.d("MainActivity", "Copiato con successo $fileName in ${dbFile.absolutePath}")
             } catch (e: IOException) {
                 Log.e("MainActivity", "Errore nella copia del file $fileName: ${e.message}")
             }
@@ -443,7 +443,7 @@ class MainActivity :
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Se stiamo registrando, evitiamo di ricreare o resettare lo stato dell'activity
-        Log.d("Mappa", "MainActivity onNewIntent: $intent")
+        //Log.d("Mappa", "MainActivity onNewIntent: $intent")
         setIntent(intent)
         
         // Se l'intent è un'apertura GPX, gestiscilo
@@ -456,7 +456,7 @@ class MainActivity :
         intent?.let {
             val data = it.data
             if (it.action == Intent.ACTION_VIEW && data != null) {
-                Log.d("Mappa", "MainActivity: Navigating to MappaFragment with URI: $data")
+                //Log.d("Mappa", "MainActivity: Navigating to MappaFragment with URI: $data")
 
                 // 1. Notifica il ViewModel dell'arrivo di un nuovo file
                 viewModel.importFile(data)
@@ -506,7 +506,7 @@ class MainActivity :
 
     private val downloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            Log.d("MainActivity", "Ricevuto broadcast: ${intent.action}")
+            //Log.d("MainActivity", "Ricevuto broadcast: ${intent.action}")
             when (intent.action) {
                 DownloadService.ACTION_DOWNLOAD_STARTED -> {
                     val fileName = intent.getStringExtra(DownloadService.EXTRA_FILE_PATH)

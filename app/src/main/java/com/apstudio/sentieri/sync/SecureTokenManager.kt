@@ -56,7 +56,7 @@ object SecureTokenManager {
                 remove(KEY_NAS_TOKEN)
                 remove("NAS_AUTH_TOKEN")
             }
-            Log.d(TAG, "Token migrato con successo in EncryptedSharedPreferences")
+            //Log.d(TAG, "Token migrato con successo in EncryptedSharedPreferences")
             return legacyToken
         }
 

@@ -77,7 +77,7 @@ class PoiAdapter(private val poiList: List<WayPoint>) : RecyclerView.Adapter<Poi
         val audioFile = resolvedFile ?: File(filePath)
 
         if (!isUri) {
-            Log.d("PoiAdapter", "File: ${audioFile.name}. Percorso: ${audioFile.absolutePath}, Dimensione: ${audioFile.length()} bytes")
+            //Log.d("PoiAdapter", "File: ${audioFile.name}. Percorso: ${audioFile.absolutePath}, Dimensione: ${audioFile.length()} bytes")
         }
 
         // Controllo e forzatura volume multimediale
@@ -115,12 +115,12 @@ class PoiAdapter(private val poiList: List<WayPoint>) : RecyclerView.Adapter<Poi
                 
                 prepareAsync()
                 setOnPreparedListener { mp ->
-                    Log.d("PoiAdapter", "Preparato correttamente. Durata rilevata: ${mp.duration} ms")
+                    //Log.d("PoiAdapter", "Preparato correttamente. Durata rilevata: ${mp.duration} ms")
                     mp.start()
                     currentlyPlayingPath = filePath
                 }
                 setOnCompletionListener {
-                    Log.d("PoiAdapter", "Riproduzione completata.")
+                    //Log.d("PoiAdapter", "Riproduzione completata.")
                     stopCurrentPlayback()
                 }
                 setOnErrorListener { _, what, extra ->

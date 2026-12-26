@@ -173,7 +173,7 @@ class LocationService : LifecycleService() {
                     val autoReconnect = prefs.getBoolean("auto_reconnect_ebike", true)
                     val address = prefs.getString("connessione_ebike", null)
                     if (LocationRepository.isRecording && autoReconnect && !address.isNullOrEmpty()) {
-                        Log.d("LocationService", "Rilevata disconnessione e-bike durante registrazione. Tento riconnessione automatica...")
+                        //Log.d("LocationService", "Rilevata disconnessione e-bike durante registrazione. Tento riconnessione automatica...")
                         connectToBtDevice(address)
                     }
                 }

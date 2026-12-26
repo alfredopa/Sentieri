@@ -130,7 +130,7 @@ class CameraFragment : Fragment() {
                                     lastUpdate = System.currentTimeMillis()
                                 )
                                 db.fotoPoiDao().insertDB(fotoEntity)
-                                Log.d("CameraFragment", "Foto salvata immediatamente nel DB Room (Trackid = -100): $photoName")
+                                //Log.d("CameraFragment", "Foto salvata immediatamente nel DB Room (Trackid = -100): $photoName")
                             } catch (e: Exception) {
                                 Log.e("CameraFragment", "Errore salvataggio immediato FotoPoi nel DB", e)
                             }

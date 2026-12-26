@@ -113,7 +113,7 @@ class LayerViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        Log.d(TAG, "Avvio caricamento asincrono del GeoPackage...")
+        //Log.d(TAG, "Avvio caricamento asincrono del GeoPackage...")
         loadingStatus["_global_"] = true // Imposta un flag di caricamento globale
 
         // Lancia l'operazione pesante in background

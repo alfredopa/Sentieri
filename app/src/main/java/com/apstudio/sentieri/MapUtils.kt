@@ -762,7 +762,7 @@ object MapUtils {
     }*/
 
     fun decomprimiZipInCartellaMappe(context: Context, nomeZip: String): Boolean { 
-        Log.d("MapUtils", "Inizio decompressione zip: $nomeZip")
+        //Log.d("MapUtils", "Inizio decompressione zip: $nomeZip")
 
         return try {
             val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir
@@ -777,9 +777,9 @@ object MapUtils {
                 val destDir = File(mediaDir, "Mappe")
                 if (!destDir.exists()) {
                     destDir.mkdirs()
-                    Log.d("MapUtils", "Creata directory di destinazione: ${destDir.absolutePath}")
+                    //Log.d("MapUtils", "Creata directory di destinazione: ${destDir.absolutePath}")
                 } else {
-                    Log.d("MapUtils", "Directory di destinazione già esistente: ${destDir.absolutePath}")
+                    //Log.d("MapUtils", "Directory di destinazione già esistente: ${destDir.absolutePath}")
                 }
 
                 ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zis ->
@@ -798,7 +798,7 @@ object MapUtils {
 
                         if (entry.isDirectory) {
                             entryFile.mkdirs()
-                            Log.d("MapUtils", "Creata directory: ${entryFile.absolutePath}")
+                            //Log.d("MapUtils", "Creata directory: ${entryFile.absolutePath}")
                         } else {
                             entryFile.parentFile?.mkdirs() // Crea le directory padre se necessario
                             BufferedOutputStream(FileOutputStream(entryFile)).use { bos ->
@@ -813,7 +813,7 @@ object MapUtils {
                         entry = zis.nextEntry
                     }
                 }
-                Log.d("MapUtils", "Decompressione completata con successo per: $nomeZip")
+                //Log.d("MapUtils", "Decompressione completata con successo per: $nomeZip")
                 true // Restituisce true in caso di successo
             }
         } catch (e: Exception) {

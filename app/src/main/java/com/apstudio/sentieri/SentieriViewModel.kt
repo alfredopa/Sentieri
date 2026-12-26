@@ -357,10 +357,10 @@ class SentieriViewModel(private val repository: SentieriRepo, application: Appli
     }
 
     fun searchInArea(minLat: Double, maxLat: Double, minLon: Double, maxLon: Double) {
-        Log.d("SentieriViewModel", "searchInArea: $minLat, $maxLat, $minLon, $maxLon")
+        //Log.d("SentieriViewModel", "searchInArea: $minLat, $maxLat, $minLon, $maxLon")
         viewModelScope.launch(Dispatchers.IO) {
             val results = repository.cercaInArea(minLat, maxLat, minLon, maxLon)
-            Log.d("SentieriViewModel", "Trovati ${results.size} risultati")
+            //Log.d("SentieriViewModel", "Trovati ${results.size} risultati")
             _searchResults.postValue(results)
         }
     }

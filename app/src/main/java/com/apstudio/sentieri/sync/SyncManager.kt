@@ -250,7 +250,7 @@ class SyncApi(private val cfg: SyncConfig, private val client: OkHttpClient = de
         val body = JSONObject()
             .put("sentiero", s.toJson())
             .put("poi", JSONArray(poi.map { it.toJson() }))
-        Log.d("Sync", "pushSentiero ")
+        //Log.d("Sync", "pushSentiero ")
         return call(apiPost("sync-push.php", body)) { r ->
             val o = jsonOrThrow(r)
             PushResult(
@@ -284,7 +284,7 @@ class SyncApi(private val cfg: SyncConfig, private val client: OkHttpClient = de
             .put("punti", JSONArray(punti.map { it.toJson() }))
         return call(apiPost("sync-points.php", body)) { r ->
             val txt = r.body?.string().orEmpty()
-            Log.d("Sync", "pushPunti ")
+            //Log.d("Sync", "pushPunti ")
             if (r.code != 409 && !r.isSuccessful) throw SyncHttpException(r.code, "HTTP ${r.code} ${txt.take(160)}")
             JSONObject(txt).getInt("puntiPresenti")
         }
@@ -561,7 +561,7 @@ class SyncManager(
                     invariatiCount++
                 }
             }
-            Log.d(TAG, " Sincronizzazione 1: toUpload=${toUpload.size},  invariati=$invariatiCount")
+            //Log.d(TAG, " Sincronizzazione 1: toUpload=${toUpload.size},  invariati=$invariatiCount")
             // Identifica UUID presenti nel NAS che necessitano di Download/Aggiornamento locale
             val toDownloadUuids = mutableSetOf<String>()
             for ((uuid, idxItem) in indexMap) {
@@ -578,7 +578,7 @@ class SyncManager(
                 }*/
             }
 
-            Log.d(TAG, "Delta Sincronizzazione: toUpload=${toUpload.size}, toDownload=${toDownloadUuids.size}, invariati=$invariatiCount")
+            //Log.d(TAG, "Delta Sincronizzazione: toUpload=${toUpload.size}, toDownload=${toDownloadUuids.size}, invariati=$invariatiCount")
 
             if (toUpload.isEmpty() && toDownloadUuids.isEmpty()) {
                 onProgress("✓ Tutti i $invariatiCount percorsi sono già sincronizzati con il NAS")
@@ -920,7 +920,7 @@ class SyncManager(
                 Log.i(TAG, "ricevi: Sentiero '${sDto.nome}' ha punti mancanti in locale ($puntiLocali/$sDto.nPunti). Scaricamento punti...")
                 onProgress("⬇ [RICEZIONE]\nTraccia: ${sDto.nome}")
             } else {
-                Log.d(TAG, "ricevi: Sentiero '${sDto.nome}' già presente e aggiornato in locale. Saltato.")
+                //Log.d(TAG, "ricevi: Sentiero '${sDto.nome}' già presente e aggiornato in locale. Saltato.")
                 continue
             }
 

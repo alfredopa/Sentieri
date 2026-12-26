@@ -148,7 +148,7 @@ class Preferenze : PreferenceFragmentCompat() {
         super.onResume()
         // Controllo di sicurezza al risveglio: se il download è finito nel frattempo, chiudi il dialogo
         if (viewModel.isDownloading.value == false && downloadDialog != null) {
-            Log.d("Preferenze", "Chiusura dialogo residuo in onResume")
+            //Log.d("Preferenze", "Chiusura dialogo residuo in onResume")
             downloadDialog?.dismiss()
             downloadDialog = null
             progressBar = null
@@ -208,7 +208,7 @@ class Preferenze : PreferenceFragmentCompat() {
 
         // Osserva il progresso
         viewModel.downloadProgress.observe(viewLifecycleOwner) { progress ->
-            Log.d("Preferenze", "Observer progresso: $progress")
+            //Log.d("Preferenze", "Observer progresso: $progress")
             if (downloadDialog?.isShowing == true) {
                 if (progressBar == null || progressText == null) {
                     progressBar = downloadDialog?.findViewById(R.id.download_progress_bar)

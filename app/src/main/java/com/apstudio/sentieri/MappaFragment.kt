@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.ComponentCallbacks2
 import android.content.ComponentName
 import android.content.ContentValues
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
@@ -387,11 +388,11 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
         override fun onServiceConnected(className: ComponentName, service: IBinder) {
             brouterService = IBRouterService.Stub.asInterface(service)
             isBound = true
-            Log.d(TAG, "BRouterService connesso con successo.")
+            //Log.d(TAG, "BRouterService connesso con successo.")
 
             // Se c'è una richiesta di roadmap in attesa per la traccia da seguire
             pendingRoadmapPoints?.let { pts ->
-                Log.d(TAG, "Esecuzione roadmap in attesa con ${pts.size} punti.")
+                //Log.d(TAG, "Esecuzione roadmap in attesa con ${pts.size} punti.")
                 calculateBRouterRoadmapForTrack(pts)
                 pendingRoadmapPoints = null
             }
@@ -408,7 +409,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
         override fun onServiceDisconnected(arg0: ComponentName) {
             brouterService = null
             isBound = false
-            Log.d(TAG, "BRouterService disconnesso.")
+            //Log.d(TAG, "BRouterService disconnesso.")
         }
     }
 
@@ -821,7 +822,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
 
         // Osserva il cambiamento della traccia da seguire
         viewModel.tracciaDaSeguireLiveData.observe(viewLifecycleOwner) { nomeTraccia ->
-            Log.d(TAG, "tracciaDaSeguireLiveData cambiata: '$nomeTraccia'")
+            //Log.d(TAG, "tracciaDaSeguireLiveData cambiata: '$nomeTraccia'")
             updateRemainingVisibility()
             
             if (nomeTraccia.isNotEmpty()) {
@@ -829,7 +830,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                 if (currentLayer != null && currentLayer.punti.isNotEmpty()) {
                     val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
                     val usaBRouter = prefs.getBoolean("navigazione_brouter", false)
-                    Log.d(TAG, "Traccia attiva '${currentLayer.nome}' (${currentLayer.punti.size} punti). Navigazione BRouter attiva = $usaBRouter")
+                    //Log.d(TAG, "Traccia attiva '${currentLayer.nome}' (${currentLayer.punti.size} punti). Navigazione BRouter attiva = $usaBRouter")
                     if (usaBRouter) {
                         calculateBRouterRoadmapForTrack(currentLayer.punti)
                     }
@@ -1300,7 +1301,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
             currentTrackPolyline.addPoint(newPoint)
         }
         viewModel.nextTurn.observe(viewLifecycleOwner) { turn ->
-            Log.d(TAG, "nextTurn aggiornato: $turn")
+            //Log.d(TAG, "nextTurn aggiornato: $turn")
             if (turn != null) {
                 binding.imgNavTurn.setImageResource(turn.iconRes)
                 binding.tvNavDesc.text = turn.description
@@ -1319,7 +1320,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                     preferenze.getString("distanza_avviso_bivio", "80")?.toDouble() ?: 80.0
                 } catch (_: Exception) { 80.0 }
 
-                Log.d(TAG, "distToNextTurn: dist=${dist.toInt()}m, soglia=${sogliaAvviso.toInt()}m, turn=${turn.turnType}")
+                //Log.d(TAG, "distToNextTurn: dist=${dist.toInt()}m, soglia=${sogliaAvviso.toInt()}m, turn=${turn.turnType}")
 
                 // Mostra il pannello di navigazione superiore se ci troviamo entro la distanza impostata dal bivio
                 if (dist in 0.0..sogliaAvviso) {
@@ -2941,7 +2942,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
             try {
                 val db = SentieriDB.getInstance(requireContext())
                 val insertedId = db.poiDao().insertDB(newPoi)
-                Log.d(TAG, "Waypoint salvato in tempo reale nel DB con ID: $insertedId")
+                //Log.d(TAG, "Waypoint salvato in tempo reale nel DB con ID: $insertedId")
             } catch (e: Exception) {
                 Log.e(TAG, "Errore salvataggio immediato waypoint nel DB", e)
             }
@@ -3534,7 +3535,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                     try {
                         indexManager.index()
-                        Log.d(TAG, "Indicizzazione RTree completata per $tableName")
+                        //Log.d(TAG, "Indicizzazione RTree completata per $tableName")
                     } catch (e: Exception) {
                         Log.e(TAG, "Errore durante l'indicizzazione di $tableName", e)
                     }
@@ -4276,7 +4277,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
         }
 
         if (!isBound || brouterService == null) {
-            Log.d(TAG, "BRouter non connesso: avvio bindService per roadmap (${points.size} punti)...")
+            //Log.d(TAG, "BRouter non connesso: avvio bindService per roadmap (${points.size} punti)...")
             pendingRoadmapPoints = points
             val intent = Intent().apply {
                 component = ComponentName(
@@ -4293,7 +4294,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
             return
         }
 
-        Log.d(TAG, "Avvio calcolo BRouter Roadmap per traccia '${viewModel.titoloTracciaDaSeguire}' con ${points.size} punti...")
+        //Log.d(TAG, "Avvio calcolo BRouter Roadmap per traccia '${viewModel.titoloTracciaDaSeguire}' con ${points.size} punti...")
 
         viewLifecycleOwner.lifecycleScope.launch {
             val params = Bundle().apply {
@@ -4305,21 +4306,21 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                 putString("profile", profilo)
                 putString("trackFormat", "gpx")
                 putString("turnInstructionMode", "3") // Importante per avere i voicehints/roadmap
-                Log.d(TAG, "BRouter params impostati: profilo=$profilo, punti=${points.size}, turnInstructionMode=3")
+                //Log.d(TAG, "BRouter params impostati: profilo=$profilo, punti=${points.size}, turnInstructionMode=3")
             }
 
             val instructions = withContext(Dispatchers.IO) {
                 try {
-                    Log.d(TAG, "Chiamata getTrackFromParams a BRouter in corso...")
+                    //Log.d(TAG, "Chiamata getTrackFromParams a BRouter in corso...")
                     val gpxString = brouterService?.getTrackFromParams(params)
                     if (gpxString != null && !gpxString.startsWith("Error")) {
-                        Log.d(TAG, "BRouter ha risposto con successo (lunghezza GPX: ${gpxString.length} byte). Inizio parsing...")
+                        //Log.d(TAG, "BRouter ha risposto con successo (lunghezza GPX: ${gpxString.length} byte). Inizio parsing...")
                         
                         // Salva il GPX nella cache dell'app per ispezione
                         try {
                             val debugFile = File(requireContext().cacheDir, "brouter_debug.gpx")
                             debugFile.writeText(gpxString)
-                            Log.d(TAG, "File GPX di BRouter salvato in: ${debugFile.absolutePath}")
+                            //Log.d(TAG, "File GPX di BRouter salvato in: ${debugFile.absolutePath}")
                         } catch (e: Exception) {
                             Log.e(TAG, "Impossibile salvare il file GPX di debug", e)
                         }
@@ -4334,7 +4335,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
                         val routes = gpx?.routes ?: emptyList()
                         val allRoutePoints = routes.flatMap { it.routePoints }
                         val gpxTrackPoints = gpx?.tracks?.firstOrNull()?.trackPoints ?: emptyList()
-                        Log.d(TAG, "GPX BRouter contiene ${allRoutePoints.size} route points e ${gpxTrackPoints.size} track points.")
+                        //Log.d(TAG, "GPX BRouter contiene ${allRoutePoints.size} route points e ${gpxTrackPoints.size} track points.")
 
                         // Assicurati che il layer abbia la cache delle distanze cumulative generata
                         val currentLayer = viewModel.layerItems.find { it.nome == viewModel.titoloTracciaDaSeguire }
@@ -4369,7 +4370,7 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
 
                                     // Verifica del parser: Logga la distanza tra rtept e trkpts[offset] (~0m)
                                     val verifDist = rteptGeo.distanceToAsDouble(trkptGeo)
-                                    Log.d(TAG, "[BRouter Verification] rtept ($type, turnCode=${rtept.turnCode}) offset=$explicitOffset -> dist da trkseg.trkpts[$explicitOffset] = ${String.format(Locale.US, "%.2f", verifDist)}m")
+                                    //Log.d(TAG, "[BRouter Verification] rtept ($type, turnCode=${rtept.turnCode}) offset=$explicitOffset -> dist da trkseg.trkpts[$explicitOffset] = ${String.format(Locale.US, "%.2f", verifDist)}m")
 
                                     // Collega all'indice corrispondente in points
                                     if (explicitOffset in points.indices && rteptGeo.distanceToAsDouble(points[explicitOffset]) < 30.0) {
@@ -4476,17 +4477,17 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
             if (distBetween < 15.0 || pointDiff <= 2) {
                 // Se la nuova istruzione è un U-turn/Inversione (artefatto tipico del grafo BRouter), ignoralo
                 if (ins.turnType == TurnType.U_TURN) {
-                    Log.d(TAG, "Scartato micro U-turn BRouter al punto #${ins.pointIndex} (dist $distBetween m dal precedente)")
+                    //Log.d(TAG, "Scartato micro U-turn BRouter al punto #${ins.pointIndex} (dist $distBetween m dal precedente)")
                     continue
                 }
                 // Se la precedente era un U-turn e la nuova è una svolta reale (LEFT/RIGHT), sostituisci l'U-turn con la svolta
                 if (prev.turnType == TurnType.U_TURN && ins.turnType != TurnType.U_TURN) {
-                    Log.d(TAG, "Sostituito U-turn artefatto con svolta ${ins.turnType} al punto #${ins.pointIndex}")
+                    //Log.d(TAG, "Sostituito U-turn artefatto con svolta ${ins.turnType} al punto #${ins.pointIndex}")
                     filtered[filtered.lastIndex] = ins
                     continue
                 }
                 // Se entrambe sono svolte ravvicinate (< 10m), mantieni la prima e ignora la seconda
-                Log.d(TAG, "Scartata svolta ravvicinata ${ins.turnType} al punto #${ins.pointIndex} (dist $distBetween m)")
+                //Log.d(TAG, "Scartata svolta ravvicinata ${ins.turnType} al punto #${ins.pointIndex} (dist $distBetween m)")
                 continue
             }
 
@@ -4883,8 +4884,24 @@ class MappaFragment : Fragment(), SharedPreferences.OnSharedPreferenceChangeList
             val dialIntent = Intent(Intent.ACTION_DIAL).apply {
                 data = "tel:112".toUri()
             }
-            startActivity(dialIntent)
-            alertDialog.dismiss()
+            try {
+                startActivity(dialIntent)
+                alertDialog.dismiss()
+            } catch (e: ActivityNotFoundException) {
+                Log.e(TAG, "Impossibile avviare il dialer per la chiamata di emergenza", e)
+                Toast.makeText(
+                    requireContext(),
+                    "Impossibile avviare la chiamata: nessuna applicazione telefono trovata",
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (e: Exception) {
+                Log.e(TAG, "Errore durante l'avvio della chiamata di emergenza", e)
+                Toast.makeText(
+                    requireContext(),
+                    "Errore nell'avvio della chiamata di emergenza",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
 
         alertDialog.show()

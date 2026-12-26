@@ -15,7 +15,7 @@ class GenericDbHelper(context: Context, dbName: String) :
         // assumiamo che il database e le tabelle esistano già.
         // Se questa classe viene usata per creare un DB vuoto e poi leggerlo,
         // non troverà tabelle.
-        Log.d("GenericDbHelper", "onCreate chiamato per $databaseName. Se il DB è nuovo, non ci saranno tabelle utente.")
+        //Log.d("GenericDbHelper", "onCreate chiamato per $databaseName. Se il DB è nuovo, non ci saranno tabelle utente.")
     }
 
     override fun onUpgrade(db: SQLiteDatabase?, oldVersion: Int, newVersion: Int) {

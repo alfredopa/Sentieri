@@ -162,7 +162,7 @@ class HeartRateController(private val context: Context) {
                 // Attendiamo un po' per vedere se la connessione avviene tramite gattCallback
                 delay(10000)
                 if (!_isConnected.value) {
-                    Log.d(TAG, "Connessione iniziale fallita o timeout, riprovo...")
+                    //Log.d(TAG, "Connessione iniziale fallita o timeout, riprovo...")
                     connectToDevice(address, true)
                 }
             }
@@ -174,14 +174,14 @@ class HeartRateController(private val context: Context) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 _isConnected.value = true
                 isConnecting = false
-                Log.d(TAG, "Fascia cardio connessa. Avvio discovery servizi...")
+                //Log.d(TAG, "Fascia cardio connessa. Avvio discovery servizi...")
                 scope.launch { _status.emit("Fascia cardio connessa") }
                 gatt.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 _isConnected.value = false
                 _heartRate.value = 0
                 isConnecting = false
-                Log.d(TAG, "Fascia cardio disconnessa")
+                //Log.d(TAG, "Fascia cardio disconnessa")
                 scope.launch { _status.emit("Fascia cardio disconnessa") }
                 cleanupGatt()
 

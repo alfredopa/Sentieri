@@ -35,7 +35,7 @@ class GpkgLayer : DialogFragment(), FeatureAdapter.OnItemClickListener {
         super.onCreate(savedInstanceState)
         // Chiama il metodo del ViewModel per aprire il GeoPackage e caricare la configurazione
         // Passa il contesto se il tuo ViewModel non è un AndroidViewModel
-        Log.d(TAG, "onCreate: Requesting GeoPackage open and config load from ViewModel.")
+        //Log.d(TAG, "onCreate: Requesting GeoPackage open and config load from ViewModel.")
         layerModel.openGeoPackageAndLoadConfig()
     }
 

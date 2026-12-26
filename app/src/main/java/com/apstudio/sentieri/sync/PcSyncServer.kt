@@ -42,7 +42,7 @@ class PcSyncServer(
         scope.launch {
             try {
                 serverSocket = ServerSocket(port)
-                Log.d(TAG, "Server HTTP in ascolto sulla porta $port")
+                //Log.d(TAG, "Server HTTP in ascolto sulla porta $port")
                 onLogActivity("Server HTTP in ascolto sulla porta $port")
 
                 while (isRunning) {
@@ -63,7 +63,7 @@ class PcSyncServer(
         try {
             serverSocket?.close()
             executor.shutdown()
-            Log.d(TAG, "Server HTTP fermato")
+            //Log.d(TAG, "Server HTTP fermato")
             onLogActivity("Server HTTP fermato")
         } catch (e: Exception) {
             Log.e(TAG, "Errore durante arresto server HTTP", e)
@@ -217,7 +217,7 @@ class PcSyncServer(
     private fun handleClientSocket(socket: Socket) {
         val startTime = System.currentTimeMillis()
         val clientIp = socket.inetAddress?.hostAddress ?: "Sconosciuto"
-        Log.d(TAG, "Nuova connessione socket da $clientIp")
+        //Log.d(TAG, "Nuova connessione socket da $clientIp")
         onClientConnected("Connesso con PC: $clientIp")
 
         try {
@@ -228,7 +228,7 @@ class PcSyncServer(
             val request = parseHttpRequest(input) ?: return
             val method = request.method
             val uri = request.uri
-            Log.d(TAG, "Richiesta HTTP: $method $uri da $clientIp")
+            //Log.d(TAG, "Richiesta HTTP: $method $uri da $clientIp")
 
             if (method == "OPTIONS") {
                 sendResponse(output, 204, "No Content", "")
@@ -247,7 +247,7 @@ class PcSyncServer(
                             put("version", "2.3.1")
                             put("sentieriCount", sentieriList.size)
                         }
-                        Log.d(TAG, "Risposta INFO inviata: ${sentieriList.size} sentieri presenti")
+                        //Log.d(TAG, "Risposta INFO inviata: ${sentieriList.size} sentieri presenti")
                         sendResponse(output, 200, "OK", json.toString())
                     }
 
@@ -264,7 +264,7 @@ class PcSyncServer(
                             indexObj.put(s.uuid, item)
                         }
                         val root = JSONObject().put("index", indexObj)
-                        Log.d(TAG, "Risposta INDEX inviata per ${sentieriList.size} sentieri")
+                        //Log.d(TAG, "Risposta INDEX inviata per ${sentieriList.size} sentieri")
                         sendResponse(output, 200, "OK", root.toString())
                     }
 
@@ -278,7 +278,7 @@ class PcSyncServer(
                             jsonArray.put(dto.toJson())
                         }
                         val elapsed = System.currentTimeMillis() - startTime
-                        Log.d(TAG, "Inviati ${sentieri.size} sentieri a $clientIp in ${elapsed}ms")
+                        //Log.d(TAG, "Inviati ${sentieri.size} sentieri a $clientIp in ${elapsed}ms")
                         onLogActivity("Inviati ${sentieri.size} sentieri a $clientIp (${elapsed}ms)")
                         sendResponse(output, 200, "OK", jsonArray.toString())
                     }
@@ -296,7 +296,7 @@ class PcSyncServer(
                             val jsonArray = JSONArray()
                             punti.forEach { p -> jsonArray.put(PuntoDto.fromEntity(p).toJson()) }
                             val elapsed = System.currentTimeMillis() - startTime
-                            Log.d(TAG, "Inviati ${punti.size} punti per: '$nomeSentiero' a $clientIp in ${elapsed}ms")
+                            //Log.d(TAG, "Inviati ${punti.size} punti per: '$nomeSentiero' a $clientIp in ${elapsed}ms")
                             onLogActivity("Inviati ${punti.size} punti per: $nomeSentiero")
                             sendResponse(output, 200, "OK", jsonArray.toString())
                         }
@@ -308,7 +308,7 @@ class PcSyncServer(
                         val pois = if (uuid.isNotBlank()) repository.poiDao.getPoisByTrackUuid(uuid) else repository.poiDao.listPoiDB()
                         val jsonArray = JSONArray()
                         pois.forEach { p -> jsonArray.put(PoiDto.fromEntity(p).toJson()) }
-                        Log.d(TAG, "Inviati ${pois.size} POI a $clientIp")
+                        //Log.d(TAG, "Inviati ${pois.size} POI a $clientIp")
                         onLogActivity("Inviati ${pois.size} POI")
                         sendResponse(output, 200, "OK", jsonArray.toString())
                     }
@@ -319,7 +319,7 @@ class PcSyncServer(
                         val fotos = if (uuid.isNotBlank()) repository.fotoPoiDao.getFotosByTrackUuid(uuid) else repository.fotoPoiDao.listFotoPoiDB()
                         val jsonArray = JSONArray()
                         fotos.forEach { f -> jsonArray.put(FotoDto.fromEntity(f).toJson()) }
-                        Log.d(TAG, "Inviate info per ${fotos.size} foto a $clientIp")
+                        //Log.d(TAG, "Inviate info per ${fotos.size} foto a $clientIp")
                         onLogActivity("Inviate info per ${fotos.size} foto")
                         sendResponse(output, 200, "OK", jsonArray.toString())
                     }
@@ -334,7 +334,7 @@ class PcSyncServer(
                                 name.endsWith(".webp", true) -> "image/webp"
                                 else -> "image/jpeg"
                             }
-                            Log.d(TAG, "Invio file foto: ${file.name} (${file.length()} byte)")
+                            //Log.d(TAG, "Invio file foto: ${file.name} (${file.length()} byte)")
                             onLogActivity("Invio file foto: ${file.name}")
                             sendFileResponse(output, file, mime)
                         } else {
@@ -348,7 +348,7 @@ class PcSyncServer(
                         val name = extractQueryParam(uri, "name").ifBlank { extractQueryParam(uri, "path") }
                         val file = findVoiceFile(name)
                         if (file != null) {
-                            Log.d(TAG, "Invio file audio voce: ${file.name} (${file.length()} byte)")
+                            //Log.d(TAG, "Invio file audio voce: ${file.name} (${file.length()} byte)")
                             onLogActivity("Invio file audio: ${file.name}")
                             sendFileResponse(output, file, "audio/m4a")
                         } else {
@@ -451,7 +451,7 @@ class PcSyncServer(
                             }
                         }
 
-                        Log.d(TAG, "Sincronizzati dal PC: $sentieriImportati sentieri, $puntiImportati punti")
+                        //Log.d(TAG, "Sincronizzati dal PC: $sentieriImportati sentieri, $puntiImportati punti")
                         onLogActivity("Ricevuti dal PC: $sentieriImportati sentieri, $puntiImportati punti")
                         val responseJson = JSONObject().apply {
                             put("status", "ok")

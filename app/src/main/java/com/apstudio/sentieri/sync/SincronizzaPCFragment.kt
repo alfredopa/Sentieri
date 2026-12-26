@@ -120,7 +120,7 @@ class SincronizzaPCFragment : Fragment() {
 
             registrationListener = object : NsdManager.RegistrationListener {
                 override fun onServiceRegistered(service: NsdServiceInfo) {
-                    Log.d(TAG, "Servizio NSD registrato: ${service.serviceName}")
+                    //Log.d(TAG, "Servizio NSD registrato: ${service.serviceName}")
                     activity?.runOnUiThread {
                         if (_binding != null) {
                             appendLog("Servizio mDNS 'SentieriServer' registrato sulla rete.")
@@ -138,7 +138,7 @@ class SincronizzaPCFragment : Fragment() {
                 }
 
                 override fun onServiceUnregistered(service: NsdServiceInfo) {
-                    Log.d(TAG, "Servizio NSD deregistrato")
+                    //Log.d(TAG, "Servizio NSD deregistrato")
                 }
 
                 override fun onUnregistrationFailed(service: NsdServiceInfo, errorCode: Int) {}

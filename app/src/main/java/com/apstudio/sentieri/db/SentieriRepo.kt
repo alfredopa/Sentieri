@@ -125,7 +125,7 @@ import java.io.File
                 try {
                     if (file.exists()) {
                         val deleted = file.delete()
-                        Log.d("SentieriRepo", "Cancellazione foto '${file.absolutePath}': $deleted")
+                        //Log.d("SentieriRepo", "Cancellazione foto '${file.absolutePath}': $deleted")
                     }
                 } catch (e: Exception) {
                     Log.w("SentieriRepo", "Errore cancellazione file foto '${file.absolutePath}': ${e.message}")
@@ -184,7 +184,7 @@ import java.io.File
                     try {
                         if (file.exists()) {
                             val deleted = file.delete()
-                            Log.d("SentieriRepo", "Cancellazione file audio '${file.absolutePath}': $deleted")
+                            //Log.d("SentieriRepo", "Cancellazione file audio '${file.absolutePath}': $deleted")
                         }
                     } catch (e: Exception) {
                         Log.w("SentieriRepo", "Errore cancellazione file audio '${file.absolutePath}': ${e.message}")

@@ -69,7 +69,7 @@ class DownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d(TAG, "onStartCommand action: ${intent?.action}")
+        //Log.d(TAG, "onStartCommand action: ${intent?.action}")
         val initialNotification = createNotification("Preparazione download...", 0)
         startForeground(NOTIFICATION_ID, initialNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 
@@ -77,7 +77,7 @@ class DownloadService : Service() {
             val filePath = intent.getStringExtra(EXTRA_FILE_PATH)
             if (filePath != null) {
                 startDownload(filePath)  // NOME DEL FILE da scaricare
-                Log.d("DownloadonStartCommand", "filePath $filePath EXTRA $EXTRA_FILE_PATH")
+                //Log.d("DownloadonStartCommand", "filePath $filePath EXTRA $EXTRA_FILE_PATH")
             } else {
                 stopSelf()
             }
@@ -138,7 +138,7 @@ class DownloadService : Service() {
                         appendMode = true
                         val contentLength = connection.contentLengthLong
                         totalExpectedSize = if (contentLength > 0) existingLength + contentLength else -1L
-                        Log.d(TAG, "Download parziale ripreso da byte $existingLength su $totalExpectedSize")
+                        //Log.d(TAG, "Download parziale ripreso da byte $existingLength su $totalExpectedSize")
                     }
                     HttpURLConnection.HTTP_OK -> {
                         // Risposta 200 OK: riscarica da zero
@@ -239,7 +239,7 @@ class DownloadService : Service() {
     private fun createNotification(content: String, progress: Int): Notification {
         val intent = Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        Log.d("Download", "content=$content")
+        //Log.d("Download", "content=$content")
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Download Mappa")
             .setContentText(content)
@@ -256,7 +256,7 @@ class DownloadService : Service() {
             in 0..100 -> "Scaricando $fileName: $progress%"
             else -> "Scaricando $fileName..."
         }
-        Log.d("DownloadupdateNotification", "content=$content filname $fileName" )
+        //Log.d("DownloadupdateNotification", "content=$content filname $fileName" )
         val notification = createNotification(content, if (progress in 0..100) progress else 0)
         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(NOTIFICATION_ID, notification)
